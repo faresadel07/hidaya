@@ -1,0 +1,128 @@
+@import 'tailwindcss';
+
+@theme {
+  /* Warm earthy palette inspired by the design */
+  --color-cream: #faf7f2;
+  --color-sand: #f1eadf;
+  --color-paper: #fffdf9;
+  --color-ink: #2b2622;
+  --color-espresso: #221e1a;
+  --color-mute: #8a8178;
+  --color-gold: #c2a164;
+  --color-gold-soft: #d8c39a;
+  --color-clay: #b08560;
+  --color-line: #e7ddcd;
+
+  /* Apple's SF Arabic on Apple devices; clean IBM Plex elsewhere */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-quran: 'Amiri', serif;
+  --font-mushaf: 'Amiri Quran', 'Amiri', serif;
+
+  --shadow-soft: 0 8px 30px -12px rgba(43, 38, 34, 0.18);
+  --shadow-card: 0 2px 18px -8px rgba(43, 38, 34, 0.16);
+}
+
+/* Dark mode: override the design tokens so every token-based utility flips. */
+.dark {
+  --color-cream: #14110d;
+  --color-sand: #241d15;
+  --color-paper: #201a14;
+  --color-ink: #efe9df;
+  --color-espresso: #0e0b08;
+  --color-mute: #a59b8d;
+  --color-gold: #cda968;
+  --color-gold-soft: #ddc89c;
+  --color-clay: #cc9f6c;
+  --color-line: #332a1f;
+  color-scheme: dark;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-cream);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  min-height: 100dvh;
+}
+
+/* Hide scrollbars for horizontal strips while keeping scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fade-up {
+  animation: fade-up 0.5s ease both;
+}
+
+/* Page-enter fade for the main scroll area. Opacity-only on purpose:
+   a retained transform would create a stacking context that traps
+   fixed-position modals (theme/share sheets) behind the bottom nav. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-page-in {
+  animation: page-in 0.35s ease;
+}
+
+/* Mushaf ayah highlighting that wraps cleanly across lines */
+.ayah {
+  cursor: pointer;
+  border-radius: 6px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color 0.25s ease;
+}
+.ayah-active {
+  background-color: color-mix(in srgb, var(--color-gold) 26%, transparent);
+}
+.ayah-selected {
+  background-color: color-mix(in srgb, var(--color-gold) 13%, transparent);
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(0.93);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.animate-pop {
+  animation: pop 0.22s ease;
+}
