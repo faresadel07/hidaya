@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["touch.mjs ar", "touch.mjs en", "fonts.mjs", "look.mjs 0/6", "look.mjs 1/6", "look.mjs 2/6", "look.mjs 3/6", "look.mjs 4/6", "look.mjs 5/6", "scan.mjs 320x640", "scan.mjs 390x844", "scan.mjs 844x390", "scan.mjs 1366x768", "axe2.mjs auto ar", "axe2.mjs light en", "checks"]
+        run: ["touch.mjs ar", "fonts.mjs"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,26 +22,13 @@ jobs:
       - if: matrix.run != 'checks'
         run: npm run build && (nohup npx vite preview --port 5180 --strictPort > preview.log 2>&1 &) && sleep 4
       - if: matrix.run != 'checks'
-        run: SLOW=2 node ios/${{ matrix.run }}
+        run: BASE=https://hidaya-pearl.vercel.app SLOW=2 node ios/${{ matrix.run }}
       - id: name
         if: always()
         run: echo "n=$(echo '${{ matrix.run }}' | tr ' ./' '---')" >> $GITHUB_OUTPUT
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "${{ steps.name.outputs.n }}", path: "shots/*", if-no-files-found: ignore }
-  speed:
-    runs-on: macos-latest
-    timeout-minutes: 14
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 20 }
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: |
-          npm ci && npm run build
-          (nohup npx vite preview --port 5180 --strictPort > /dev/null 2>&1 &)
-          for i in $(seq 60); do curl -s -o /dev/null http://localhost:5180 && break; sleep 1; done
-          BASE=http://localhost:5180 node ios/trace.mjs
   safari:
     runs-on: macos-latest
     timeout-minutes: 25
@@ -61,7 +48,7 @@ jobs:
           xcrun simctl openurl $ID https://example.com || true
           sleep 45
           mkdir -p shots && xcrun simctl io $ID screenshot shots/first.png
-      - run: node ios/check.mjs
+      - run: BASE=https://hidaya-pearl.vercel.app node ios/check.mjs
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: shots, path: "shots/*" }

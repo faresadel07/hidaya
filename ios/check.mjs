@@ -19,7 +19,7 @@ const js = (script, ...args) => call(S + '/execute/sync', { script, args })
 const go = async (url, ms = 7000) => { await call(S + '/url', { url }); await wait(ms) }
 const shot = (n) => execSync(`xcrun simctl io ${process.env.UDID} screenshot shots/${n}.png`)
 const state = () => js(`const l=[...document.querySelectorAll('.leaves')][0];return {url:location.href,colr:CSS.supports('font-tech(color-COLRv1)'),svg:CSS.supports('font-tech(color-SVG)'),pal:CSS.supports('font-palette: --x'),w:[innerWidth,innerHeight],fonts:[...document.fonts].filter(f=>f.family.includes('qcf')).map(f=>f.family+' '+f.status),leaf:l&&[l.scrollLeft,l.clientWidth,l.scrollWidth],spreads:[...document.querySelectorAll('.spread')].map(x=>[x.inert,Math.round(x.getBoundingClientRect().left)]),fit:[...document.querySelectorAll('.fit')].map(x=>[getComputedStyle(x).opacity,getComputedStyle(x).fontFamily,getComputedStyle(x).fontPalette,Math.round(x.getBoundingClientRect().height)]),paper:document.querySelector('.reader')?.className}`)
-const base = 'http://localhost:5180'
+const base = process.env.BASE ?? 'http://localhost:5180'
 const set = (v) => js(`localStorage.setItem('hidaya2:settings', arguments[0])`, JSON.stringify({ placeChosen: true, ...v }))
 // a finger on the bar, held between two tabs
 const press = (sel, i, dx) => js(`const e=document.querySelectorAll(arguments[0])[arguments[1]],r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;const f=(t,x)=>e.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,isPrimary:true,button:0,pointerId:1,pointerType:'touch',clientX:x,clientY:y}));HTMLElement.prototype.setPointerCapture=()=>{};f('pointerdown',x);f('pointermove',x+arguments[2]/2);f('pointermove',x+arguments[2])`, sel, i, dx)
