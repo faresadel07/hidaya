@@ -9,7 +9,10 @@ const call = async (path, body, method = body ? 'POST' : 'GET') => {
   return j.value
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-const s = await call('/session', { capabilities: { alwaysMatch: { platformName: 'iOS', browserName: 'safari', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID } } })
+let s
+for (let i = 0; i < 6 && !s; i++) {
+  try { s = await call('/session', { capabilities: { alwaysMatch: { platformName: 'iOS', browserName: 'safari', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID } } }) } catch (e) { console.log('session', i, e.message.slice(0, 200)); await wait(8000) }
+}
 console.log(JSON.stringify(s.capabilities))
 const S = `/session/${s.sessionId}`
 const js = (script, ...args) => call(S + '/execute/sync', { script, args })

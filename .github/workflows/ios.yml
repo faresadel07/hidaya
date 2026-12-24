@@ -21,7 +21,9 @@ jobs:
           xcrun simctl ui $ID appearance dark
           sudo safaridriver --enable
           (nohup safaridriver -p 4444 > driver.log 2>&1 &)
-          sleep 3
+          xcrun simctl openurl $ID https://example.com || true
+          sleep 45
+          mkdir -p shots && xcrun simctl io $ID screenshot shots/first.png
       - run: node ios/check.mjs
       - if: always()
         uses: actions/upload-artifact@v4
