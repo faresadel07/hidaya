@@ -1,13 +1,14 @@
+import { writeFileSync } from 'node:fs'
 import { open } from './open.mjs'
 const b = await open(), base = 'http://localhost:5180'
 const at = { day: '09:30', eve: '14:50', night: '19:00' }
 const run = async (name, path, set, when, f) => {
-  const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, timezoneId: 'Asia/Amman' })
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true, timezoneId: 'Asia/Amman' })
   await c.addInitScript((s) => localStorage.setItem('hidaya2:settings', s), JSON.stringify({ placeChosen: true, ...set }))
   const p = await c.newPage(); p.on('pageerror', (e) => console.log(name, 'ERR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log(name, m.text().slice(0, 200)))
   await p.clock.setFixedTime(new Date(`2026-12-24T${at[when]}:00Z`))
   const cdp = await c.newCDPSession(p); const T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
-  try { await p.goto(base + path); await p.waitForTimeout(9000); if (f) await f(p, T); await p.screenshot({ path: `shots/${name}.png`, timeout: 20000 }); console.log('shot', name) } catch (e) { console.log(name, 'FAIL', e.message.split('\n')[0]) }
+  try { await p.goto(base + path); await p.waitForTimeout(9000); if (f) await f(p, T); writeFileSync(`shots/${name}.png`, Buffer.from((await cdp.send('Page.captureScreenshot')).data, 'base64')); console.log('shot', name) } catch (e) { console.log(name, 'FAIL', e.message.split('\n')[0]) }
   await c.close()
 }
 const lens = (sel, i) => async (p, T) => { const r = await p.locator(sel).nth(i).boundingBox(); const x = r.x + r.width / 2, y = r.y + r.height / 2; await T('touchStart', x, y); await p.waitForTimeout(80); await T('touchMove', x - 25, y); await T('touchMove', x - 48, y); await p.waitForTimeout(900) }
@@ -19,5 +20,6 @@ const L = [
   ['b6', '/mushaf/50', { lang: 'en', paper: 'sepia' }, 'day', async (p) => { await listen(p); await p.locator('.sheet .search').fill('ali'); await p.waitForTimeout(500) }],
   ['c1', '/adhkar', {}, 'night'], ['c2', '/settings', {}, 'eve'], ['c3', '/tasbih', {}, 'night'], ['c4', '/prayer', {}, 'day'],
 ]
-const q = [...L]; await Promise.all([0, 1, 2].map(async () => { while (q.length) await run(...q.shift()) }))
+const [k, of] = (process.argv[2] ?? '0/1').split('/').map(Number)
+for (const x of L.filter((_, i) => i % of === k)) await run(...x)
 process.exit()

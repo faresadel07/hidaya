@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["touch.mjs ar", "touch.mjs en", "fonts.mjs", "look.mjs", "scan.mjs 320x640", "scan.mjs 390x844", "scan.mjs 844x390", "scan.mjs 1366x768", "axe2.mjs auto ar", "axe2.mjs light en", "checks"]
+        run: ["touch.mjs ar", "touch.mjs en", "fonts.mjs", "look.mjs 0/6", "look.mjs 1/6", "look.mjs 2/6", "look.mjs 3/6", "look.mjs 4/6", "look.mjs 5/6", "scan.mjs 320x640", "scan.mjs 390x844", "scan.mjs 844x390", "scan.mjs 1366x768", "axe2.mjs auto ar", "axe2.mjs light en", "checks"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,7 +25,7 @@ jobs:
         run: node ios/${{ matrix.run }}
       - id: name
         if: always()
-        run: echo "n=$(echo '${{ matrix.run }}' | tr ' .' '--')" >> $GITHUB_OUTPUT
+        run: echo "n=$(echo '${{ matrix.run }}' | tr ' ./' '---')" >> $GITHUB_OUTPUT
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "${{ steps.name.outputs.n }}", path: "shots/*", if-no-files-found: ignore }
