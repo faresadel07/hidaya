@@ -1,48 +1,56 @@
 <div align="center">
 
-# Hidaya
+# هداية · Hidaya
 
-### A daily companion for the Muslim: Quran, adhkar, prayer and qibla in one calm, beautiful app.
+### The Quran, adhkar and prayer times under a living sky, and an ayah a day between friends.
 
-<img src="./docs/screenshot.png" width="320" alt="screenshot">
+<img src="./docs/screenshot.png" width="320" alt="The Today screen of Hidaya">
 
 </div>
 
 ---
 
-## Features
+## What it does
 
-- **Quran** with the full Uthmani text, colored tajweed and verse by verse recitation audio from classic reciters
-- **Mushaf reader** that turns page by page like a printed copy
-- **Morning and evening adhkar** with counters that reset daily and progress tracking
-- **Digital tasbih** with several dhikr, targets of 33, 99, 100 and 1000, haptic feedback, a progress ring and a daily total
-- **Prayer times** for the user's location, with automatic city detection and a safe fallback
-- **Qibla compass** using the device orientation sensors
-- **Hijri calendar**
-- **Reminders** for adhkar and prayers
-- **Share as image:** turn any verse or dhikr into a designed card ready for social media
-- **Themes:** three background themes with tuned overlays for readability
-- Installable PWA that works offline, full right to left Arabic interface
+- **A mosque under your own sky.** A 3D courtyard, built in code and lit live from the true height of the sun, or the true phase of the moon, over your city. Drag the sun along its path to see the rest of the day.
+- **The Madinah mushaf**, page by page and line by line as printed, with tajweed colours, search, tafsir and fifteen reciters.
+- **Touch an ayah, touch a friend, and it is sent.** When both of you send something in a day, your lantern stays lit and the streak grows.
+- **Adhkar and duas with their sources.** Every item carries its takhrij and grade.
+- **Prayer times** computed on the device, checked in tests against Aladhan, with a calendar export for alerts while the app is closed.
+- **Qibla, tasbih, hijri calendar, khatma plan** and hadith from the two Sahihs with their explanations.
+- **Four looks**: automatic with the sun, light, night, and eye comfort with adjustable warmth and dimming.
+- **Arabic and English**, with the published translations of the Quran and hadith.
+- Installable, works offline, no ads and no tracking.
 
-## Engineering
+## Content is never typed by hand
 
-| Layer | Choice |
-| --- | --- |
-| UI | React 19, TypeScript, Tailwind CSS v4, React Router |
-| Platform | Vite, vite-plugin-pwa |
-| Quran text and tajweed | Quran.com API |
-| Recitation audio | EveryAyah |
-| Prayer times, qibla, Hijri dates | Aladhan API |
-| Location | Browser geolocation with OpenStreetMap reverse geocoding |
+`npm run content` rebuilds the text from its sources and refuses to write anything if one check fails:
 
-Everything is stored on the device. There is no account and no tracking.
+- The Quran text is compared ayah by ayah between Quran Foundation, QuranEnc.com and Tanzil.
+- Each dhikr must match its source, and its hadith on HadeethEnc.com where there is one.
+- Hadith come from HadeethEnc.com as published, limited to those in al-Bukhari or Muslim.
 
-## Run locally
+Friends exchange references, not text, so a message can never carry an altered ayah or an invented hadith.
+
+## Run it
 
 ```bash
 npm install
-npm run dev
+npm run dev      # the API runs too, on an embedded database
+npm run check    # types, lint and tests
+npm run build
 ```
 
-Scanned mushaf page images are not included in this repository for licensing
-reasons; the page reader expects them under `public/mushaf-pages/`.
+## Deploy
+
+The site is a static build plus one function in `api/`. It needs a Postgres database and these variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Postgres connection string (Neon) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web push, from `npx web-push generate-vapid-keys` |
+| `CRON_SECRET` | Protects the evening reminder |
+
+## Sources
+
+Mushaf pages and fonts: King Fahd Complex, through Quran Foundation. Tafsir: Al-Muyassar, QuranEnc.com v1.0.1. English Quran: Rowwad Translation Center, QuranEnc.com v1.0.22. Hadith, Arabic and English: HadeethEnc.com. Recitations: EveryAyah.com. Cities: GeoNames, CC BY 4.0.

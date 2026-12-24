@@ -1,108 +1,63 @@
-import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { defineConfig } from 'vitest/config'
+import { localApi } from './server/dev.js'
 
-// https://vite.dev/config/
+const longLived = { statuses: [200] }
+
 export default defineConfig({
+  // The app ships only what is in static/. The old scanned mushaf in public/ is never deployed.
+  publicDir: 'static',
+  // The 3D scene is one file of its own, fetched after the first screen is up.
+  build: { chunkSizeWarningLimit: 650 },
+  test: { include: ['tests/**/*.test.ts'], sequence: { concurrent: false } },
   plugins: [
     react(),
-    tailwindcss(),
+    localApi(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,woff2,png}', 'images/*.jpg'],
-        globIgnores: ['**/mushaf-mojawwad.pdf', '**/mushaf-pages/**'],
+        importScripts: ['push-sw.js'],
+        globPatterns: ['**/*.{js,css,html,svg,png}', 'fonts/*.woff2', 'data/{layout,quran,adhkar,hadith}.json', 'assets/*arabic*.woff2'],
+        globIgnores: ['push-sw.js'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
+        cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
-            // Colored mushaf page images: cache each page as it's viewed.
-            urlPattern: ({ url }) => url.pathname.startsWith('/mushaf-pages/'),
+            urlPattern: ({ url }) => url.origin === 'https://verses.quran.foundation',
             handler: 'CacheFirst',
-            options: {
-              cacheName: 'mushaf-pages',
-              expiration: { maxEntries: 650, maxAgeSeconds: 60 * 60 * 24 * 180 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
+            options: { cacheName: 'mushaf-fonts', expiration: { maxEntries: 1300 }, cacheableResponse: longLived },
           },
           {
-            urlPattern: ({ url }) => url.origin === 'https://everyayah.com',
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'quran-audio-everyayah',
-              expiration: { maxEntries: 600, maxAgeSeconds: 60 * 60 * 24 * 90 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
-            urlPattern: ({ url }) => url.origin === 'https://api.quran.com',
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/data/'),
             handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'quran-com-api',
-              expiration: { maxEntries: 700, maxAgeSeconds: 60 * 60 * 24 * 90 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
-            urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com',
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'google-fonts-style' },
-          },
-          {
-            urlPattern: ({ url }) => url.origin === 'https://fonts.gstatic.com',
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-webfonts',
-              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
-            urlPattern: ({ url }) => url.origin === 'https://cdn.islamic.network',
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'quran-audio',
-              expiration: { maxEntries: 600, maxAgeSeconds: 60 * 60 * 24 * 90 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
-            urlPattern: ({ url }) => url.origin === 'https://api.alquran.cloud',
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'quran-api',
-              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 90 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
-            urlPattern: ({ url }) => url.origin === 'https://api.aladhan.com',
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'aladhan-api',
-              networkTimeoutSeconds: 6,
-              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 7 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
+            options: { cacheName: 'content', cacheableResponse: longLived },
           },
         ],
       },
       manifest: {
-        name: 'هداية | رفيقك اليومي للذكر والقرآن',
+        id: '/',
+        name: 'هداية',
         short_name: 'هداية',
-        description: 'أذكار الصباح والمساء، المسبحة، القرآن الكريم، أوقات الصلاة والقبلة.',
+        description: 'القرآن الكريم والأذكار ومواقيت الصلاة، وصحبة تذكّرك كل يوم.',
         lang: 'ar',
         dir: 'rtl',
-        theme_color: '#2b2622',
-        background_color: '#faf7f2',
+        theme_color: '#0a1230',
+        background_color: '#0a1230',
         display: 'standalone',
-        orientation: 'portrait',
+        start_url: '/',
+        categories: ['lifestyle', 'education', 'books'],
         icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml' },
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+        shortcuts: [
+          { name: 'المصحف', url: '/mushaf' },
+          { name: 'الأذكار', url: '/adhkar' },
+          { name: 'الصحبة', url: '/friends' },
         ],
       },
     }),

@@ -1,13 +1,36 @@
+import '@fontsource/ibm-plex-sans-arabic/arabic-400.css'
+import '@fontsource/ibm-plex-sans-arabic/arabic-500.css'
+import '@fontsource/ibm-plex-sans-arabic/arabic-600.css'
+import '@fontsource/ibm-plex-sans-arabic/arabic-700.css'
+import '@fontsource/ibm-plex-sans-arabic/latin-400.css'
+import '@fontsource/ibm-plex-sans-arabic/latin-600.css'
+import '@fontsource/noto-naskh-arabic/arabic-500.css'
+import './index.css'
+import './lib/install'
+import { MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.tsx'
-import { ThemeProvider } from './lib/theme.tsx'
+import { BrowserRouter } from 'react-router-dom'
+import { registerSW } from 'virtual:pwa-register'
+import { loadLanguage } from './lib/i18n'
+import { dropOldStorage, settings } from './lib/state'
+
+dropOldStorage()
+registerSW({ immediate: true })
+document.documentElement.dataset.mode = settings.get().mode
+
+// The screens are read after the language is known, so their fixed labels are already in it.
+await loadLanguage(settings.get().lang).catch((e: unknown) => console.warn('language:', e))
+const [{ default: App }, { Boundary }] = await Promise.all([import('./App'), import('./ui/Boundary')])
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ThemeProvider>
-      <App />
-    </ThemeProvider>
+    <Boundary>
+      <MotionConfig reducedMotion="user">
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </MotionConfig>
+    </Boundary>
   </StrictMode>,
 )
