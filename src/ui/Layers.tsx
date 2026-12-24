@@ -2,6 +2,7 @@ import { animate, AnimatePresence, motion, useMotionValue, usePresence, usePrese
 import { useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { useNavigate, type Location } from 'react-router-dom'
 import { DIR } from '../lib/i18n'
+import { steady } from './calm'
 import { Front, isTab, native, parentOf, screenOf, trail } from './nav'
 import { project, speedometer } from './physics'
 import type { Move, Walk } from './walk'
@@ -23,6 +24,7 @@ function Layer({ under, move, swipe, children }: { under: boolean; move: Move; s
 
   useLayoutEffect(() => {
     const m = (present ? move : leaving) ?? move
+    steady(520)
     const fade = calm || !m.dir || travel() < window.innerWidth
     if (present) {
       if (fresh.current && !under && !m.still) {
@@ -101,6 +103,7 @@ export function Layers({ state, setState, render }: { state: Walk; setState: (ne
     const back = p + project(speed) > 0.5
     // One swipe goes back once, however its spring ends.
     let gone = false
+    steady(420)
     const go = () => {
       if (gone) return
       gone = true
@@ -139,6 +142,7 @@ export function Layers({ state, setState, render }: { state: Walk; setState: (ne
       setState((w) => ({ ...w, under: below() }))
       return
     }
+    steady(200)
     t.speed.add(e.clientX)
     swipe.set(Math.min(1, Math.max(0, t.from + dx / window.innerWidth)))
   }

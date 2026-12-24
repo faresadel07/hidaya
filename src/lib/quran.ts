@@ -51,7 +51,8 @@ const cache = new Map<string, Promise<unknown>>()
 function load<T>(path: string): Promise<T> {
   let hit = cache.get(path) as Promise<T> | undefined
   if (!hit) {
-    hit = fetch(path).then((r) => {
+    // A download that hangs ends in the message with its retry button, not in an endless wait.
+    hit = fetch(path, { signal: AbortSignal.timeout(30_000) }).then((r) => {
       if (!r.ok) throw new Error(`${path}: ${r.status}`)
       return r.json() as Promise<T>
     })

@@ -4,6 +4,7 @@ import { css, palette, sky, skyAt } from '../lib/sky'
 import { settings } from '../lib/state'
 import { useStore } from '../lib/store'
 import type { Control, ShotName } from '../scene/stage'
+import { isSteady } from './calm'
 import { useLook } from './mode'
 import { settle } from './kit'
 import { mood, scrubbing, stageView } from './mood'
@@ -68,7 +69,7 @@ export function SkyView() {
     const el = canvas.current
     if (!el) return
     import('../scene/stage')
-      .then(({ createStage }) => (gone ? null : createStage(el, () => calm.current, shot.current)))
+      .then(({ createStage }) => (gone ? null : createStage(el, () => calm.current, isSteady, shot.current)))
       .then((made) => {
         if (!made) return
         if (gone) return made.destroy()

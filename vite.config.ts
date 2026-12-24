@@ -26,7 +26,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.origin === 'https://verses.quran.foundation',
+            urlPattern: ({ url }) => url.origin === 'https://verses.quran.foundation' || url.href.startsWith('https://cdn.jsdelivr.net/gh/quran/'),
             handler: 'CacheFirst',
             options: { cacheName: 'mushaf-fonts', expiration: { maxEntries: 1300 }, cacheableResponse: longLived },
           },

@@ -1,9 +1,9 @@
 import { t } from '../lib/i18n'
-import { Pause, Play, Repeat, SkipBack, SkipForward, TriangleAlert, X } from 'lucide-react'
+import { ChevronDown, Pause, Play, Repeat, SkipBack, SkipForward, TriangleAlert, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { audio, player$, reciterName } from '../lib/audio'
+import { audio, listening, player$, reciterName } from '../lib/audio'
 import { clockText, countdown, num } from '../lib/format'
 import { hush, notice } from '../lib/island'
 import { PRAYER_NAMES, prayerState } from '../lib/prayer'
@@ -125,12 +125,21 @@ export function Island() {
                         <b style={{ display: 'block', fontSize: '1.08rem' }}>
                           {t('{0}، {1}', surahTitle(at.surah), num(at.ayah))}
                         </b>
-                        <small style={{ color: a.error ? 'var(--bad)' : 'rgb(255 255 255 / .7)' }}>
-                          {a.error ? t('تحقق من الاتصال ثم اضغط تشغيل') : reciterName(s.reciter)}
-                        </small>
+                        {a.error && <small style={{ color: 'var(--bad)' }}>{t('تحقق من الاتصال ثم اضغط تشغيل')}</small>}
                       </button>
                       <Wave on={a.playing && !a.loading} />
                     </div>
+                    <button
+                      className="voice"
+                      onClick={() => {
+                        setWide(false)
+                        listening.set('change')
+                      }}
+                      aria-label={t('غيّر القارئ، الآن {0}', reciterName(s.reciter))}
+                    >
+                      {reciterName(s.reciter)}
+                      <ChevronDown size={16} aria-hidden />
+                    </button>
                     <div className="track">
                       <i style={{ transform: `scaleX(${a.at})` }} />
                     </div>

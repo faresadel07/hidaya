@@ -5,7 +5,9 @@ import { loadLayout, loadText } from './lib/quran'
 import { keepFresh } from './lib/social'
 import { useStore } from './lib/store'
 import { GiftSheet, Spark } from './ui/GiftSheet'
+import { steady } from './ui/calm'
 import { Island } from './ui/Island'
+import { ListenSheet } from './ui/Reciters'
 import { SkyView } from './ui/SkyView'
 import { Layers } from './ui/Layers'
 import { chrome, Front, isTab, screenOf } from './ui/nav'
@@ -70,6 +72,7 @@ function Screen({ path, location }: { path: string; location: Location }) {
     }
     settle()
     const keep = () => {
+      steady(140)
       offsets.set(path, el.scrollTop)
       settle()
     }
@@ -150,6 +153,7 @@ export default function App() {
         </AnimatePresence>
       </motion.div>
       <GiftSheet />
+      <ListenSheet />
       <Island />
       <Spark />
       <Look />
