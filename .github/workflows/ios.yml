@@ -5,6 +5,46 @@ on:
 permissions:
   contents: read
 jobs:
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ["touch.mjs ar", "touch.mjs en", "fonts.mjs", "look.mjs", "scan.mjs 320x640", "scan.mjs 390x844", "scan.mjs 844x390", "scan.mjs 1366x768", "axe2.mjs auto ar", "axe2.mjs light en", "checks"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - if: matrix.run == 'checks'
+        run: npx tsc -b && npx oxlint src shared api server tests && npx vitest run && npm audit --omit=dev
+      - if: matrix.run != 'checks'
+        run: npm run build && (nohup npx vite preview --port 5180 --strictPort > preview.log 2>&1 &) && sleep 4
+      - if: matrix.run != 'checks'
+        run: node ios/${{ matrix.run }}
+      - id: name
+        if: always()
+        run: echo "n=$(echo '${{ matrix.run }}' | tr ' .' '--')" >> $GITHUB_OUTPUT
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "${{ steps.name.outputs.n }}", path: "shots/*", if-no-files-found: ignore }
+  speed:
+    runs-on: macos-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 20 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: |
+          npm ci && npm run build && mv dist /tmp/new
+          git checkout -q 03e5495 -- src static vite.config.ts && npm run build && mv dist /tmp/old
+          git checkout -q HEAD -- . && mkdir dist && cp -r /tmp/new/* dist/
+          (nohup npx vite preview --port 5180 --strictPort > /dev/null 2>&1 &)
+          (nohup npx vite preview --port 5179 --strictPort --outDir /tmp/old > /dev/null 2>&1 &)
+          sleep 5
+          for i in 1 2; do echo "== before"; BASE=http://localhost:5179 node ios/glide.mjs; echo "== after"; BASE=http://localhost:5180 node ios/glide.mjs; done
   safari:
     runs-on: macos-latest
     timeout-minutes: 25

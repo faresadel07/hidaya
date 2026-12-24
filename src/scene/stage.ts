@@ -74,7 +74,7 @@ function doves() {
 }
 
 /** Starts the living scene. Throws when the device has no WebGL 2. */
-export async function createStage(canvas: HTMLCanvasElement, still: () => boolean, first: ShotName): Promise<Control> {
+export async function createStage(canvas: HTMLCanvasElement, still: () => boolean, steady: () => boolean, first: ShotName): Promise<Control> {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'low-power' })
   renderer.toneMapping = NoToneMapping
   renderer.autoClear = false
@@ -269,6 +269,11 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
   const draw = (t: number) => {
     frame = 0
     if (lost || over || document.hidden) return
+    // The last picture stays while something moves above it, and time does not jump afterwards.
+    if (steady() && !dirty) {
+      last = t
+      return ask()
+    }
     const gap = t - last
     const calm = still()
     const busy = moving()

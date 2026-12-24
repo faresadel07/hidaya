@@ -18,7 +18,7 @@ const TABS = [
 export function TabBar({ path, onAgain }: { path: string; onAgain: () => void }) {
   const unread = useStore(social).state?.friends.reduce((n, f) => n + f.unread, 0) ?? 0
   return (
-    <Glide as="nav" className="tabs glass" label={t('الأقسام')} index={TABS.findIndex((x) => x.to === path)}>
+    <Glide as="nav" clear className="tabs liquid" label={t('الأقسام')} index={TABS.findIndex((x) => x.to === path)}>
       {TABS.map(({ to, label, Icon }) => {
         const on = path === to
         return (

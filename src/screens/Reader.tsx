@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { formatRef, MAX_AYAT } from '../../shared/ref'
-import { audio, player$ } from '../lib/audio'
+import { audio, listening, player$ } from '../lib/audio'
 import { ayahLabel } from '../lib/content'
 import { num } from '../lib/format'
 import { pageFont, type Ink, type PageFont } from '../lib/glyphs'
@@ -53,15 +53,28 @@ interface LeafProps {
 }
 const Leaf = memo(function Leaf({ page, lines, text, ink, tajweed, from, to, playing }: LeafProps) {
   const [state, setState] = useState<{ font: PageFont; ok: boolean } | null>(null)
+  // A page is never left empty: when its font is slow to come, the words show in the bundled typeface until it does.
+  const [late, setLate] = useState(false)
   useEffect(() => {
     let live = true
-    const { font, ready } = pageFont(page, ink, tajweed)
-    ready.then(
-      () => live && setState({ font, ok: true }),
-      () => live && setState({ font, ok: false }),
-    )
+    const wait = window.setTimeout(() => setLate(true), 450)
+    const load = () => {
+      const { font, ready } = pageFont(page, ink, tajweed)
+      ready.then(
+        () => {
+          if (!live) return
+          window.removeEventListener('online', load)
+          setState({ font, ok: true })
+        },
+        () => live && setState({ font, ok: false }),
+      )
+    }
+    load()
+    window.addEventListener('online', load)
     return () => {
       live = false
+      window.removeEventListener('online', load)
+      window.clearTimeout(wait)
     }
   }, [page, ink, tajweed])
 
@@ -83,9 +96,9 @@ const Leaf = memo(function Leaf({ page, lines, text, ink, tajweed, from, to, pla
         <span>{t('الجزء {0}', num(juzOf(first)))}</span>
       </div>
       <div className="lines">
-        {state?.ok !== false ? (
+        {state?.ok || (!state && !(late && text)) ? (
           <div
-            className="fit"
+            className={state?.font.flip ? 'fit flip' : 'fit'}
             style={{ fontFamily: state?.font.family, fontPalette: state?.font.palette, opacity: state ? 1 : 0, transition: 'opacity .25s' } as CSSProperties}
           >
             {lines.map((line, i) => {
@@ -113,7 +126,7 @@ const Leaf = memo(function Leaf({ page, lines, text, ink, tajweed, from, to, pla
             })}
           </div>
         ) : (
-          // Without a connection the same verified words appear in the bundled typeface.
+          // Without the font of the page the same verified words appear in the bundled typeface.
           <div className="fallback">
             {text &&
               Array.from({ length: last - first + 1 }, (_, i) => first + i).map((id) => {
@@ -168,7 +181,7 @@ function Menu({ sel, change, close, onTafsir }: { sel: Selection; change: (s: Se
   return (
     <motion.div
       ref={box}
-      className="glass pop"
+      className="liquid pop"
       role="dialog"
       aria-label={ayahLabel(a.surah.n, a.ayah, b.ayah)}
       style={place}
@@ -518,9 +531,9 @@ function Book({ page }: { page: number }) {
       <AnimatePresence initial={false}>
         {bars && (
           <motion.div key="tools" className="deck" initial={{ y: 190 }} animate={{ y: 0 }} exit={{ y: 190 }} transition={{ type: 'spring', bounce: 0, duration: 0.42 }}>
-            <Glide className="glass tools-bar" index={-1} role="toolbar" label={t('أدوات القراءة')}>
+            <Glide clear className="liquid tools-bar" index={-1} role="toolbar" label={t('أدوات القراءة')}>
               <button data-g onClick={() => setSheet('index')}><List size={19} />{t('الفهرس')}</button>
-              <button data-g onClick={() => (playing === null ? player$.play(firstOnPage(page), 6236) : player$.toggle())}>
+              <button data-g onClick={() => (playing === null ? listening.set({ from: firstOnPage(page) }) : player$.toggle())}>
                 {sounding ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
                 {sounding ? t('إيقاف') : t('استماع')}
               </button>

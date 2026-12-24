@@ -4,6 +4,7 @@ import { settings } from './state'
 import { createStore } from './store'
 import { num } from './format'
 
+/** Every one of these has been checked: all 6236 ayat are there, and none is cut short. */
 export const RECITERS: readonly { id: string; name: string; style?: string }[] = [
   { id: 'Alafasy_128kbps', name: t('مشاري العفاسي') },
   { id: 'Husary_128kbps', name: t('محمود خليل الحصري') },
@@ -20,12 +21,37 @@ export const RECITERS: readonly { id: string; name: string; style?: string }[] =
   { id: 'Nasser_Alqatami_128kbps', name: t('ناصر القطامي') },
   { id: 'Abu_Bakr_Ash-Shaatree_128kbps', name: t('أبو بكر الشاطري') },
   { id: 'ahmed_ibn_ali_al_ajamy_128kbps', name: t('أحمد العجمي') },
+  { id: 'Hudhaify_128kbps', name: t('علي الحذيفي') },
+  { id: 'Muhammad_Ayyoub_128kbps', name: t('محمد أيوب') },
+  { id: 'Ghamadi_40kbps', name: t('سعد الغامدي') },
+  { id: 'Ali_Jaber_64kbps', name: t('علي جابر') },
+  { id: 'Abdullaah_3awwaad_Al-Juhaynee_128kbps', name: t('عبد الله الجهني') },
+  { id: 'Salah_Al_Budair_128kbps', name: t('صلاح البدير') },
+  { id: 'Muhsin_Al_Qasim_192kbps', name: t('عبد المحسن القاسم') },
+  { id: 'Fares_Abbad_64kbps', name: t('فارس عباد') },
+  { id: 'Hani_Rifai_192kbps', name: t('هاني الرفاعي') },
+  { id: 'Abdullah_Basfar_192kbps', name: t('عبد الله بصفر') },
+  { id: 'Muhammad_Jibreel_128kbps', name: t('محمد جبريل') },
+  { id: 'Salaah_AbdulRahman_Bukhatir_128kbps', name: t('صلاح بو خاطر') },
+  { id: 'Ibrahim_Akhdar_32kbps', name: t('إبراهيم الأخضر') },
+  { id: 'Sahl_Yassin_128kbps', name: t('سهل ياسين') },
+  { id: 'Yaser_Salamah_128kbps', name: t('ياسر سلامة') },
+  { id: 'Akram_AlAlaqimy_128kbps', name: t('أكرم العلاقمي') },
+  { id: 'Ali_Hajjaj_AlSuesy_128kbps', name: t('علي حجاج السويسي') },
+  { id: 'Muhammad_AbdulKareem_128kbps', name: t('محمد عبد الكريم') },
+  { id: 'Karim_Mansoori_40kbps', name: t('كريم منصوري') },
+  { id: 'aziz_alili_128kbps', name: t('عزيز عليلي') },
+  { id: 'Husary_Muallim_128kbps', name: t('محمود خليل الحصري'), style: t('معلّم') },
+  { id: 'Ayman_Sowaid_64kbps', name: t('أيمن سويد'), style: t('معلّم') },
 ]
 export const reciterOf = (id: string) => RECITERS.find((r) => r.id === id) ?? RECITERS[0]
 export const reciterName = (id: string) => {
   const r = reciterOf(id)
   return r.style ? t('{0}، {1}', r.name, r.style) : r.name
 }
+
+/** Opens the list of reciters from anywhere: with an ayah to begin a recitation, or `change` for the one being heard. */
+export const listening = createStore<{ from: number } | 'change' | null>(null)
 
 export interface AudioState {
   /** Ayah being recited, or null when the player is closed. */
@@ -131,9 +157,8 @@ export const player$ = {
   repeat: () => patch({ repeat: !audio.get().repeat }),
   /** Applies a newly chosen reciter from the current ayah on. */
   reload() {
-    const { id, playing } = audio.get()
-    if (id !== null && playing) start(id, false)
-    else if (id !== null) player$.stop()
+    const { id } = audio.get()
+    if (id !== null) start(id, false)
   },
   stop() {
     if (player) {

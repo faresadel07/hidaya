@@ -1,13 +1,12 @@
 import { t } from '../lib/i18n'
-import { Check } from 'lucide-react'
 import { useState } from 'react'
-import { player$, RECITERS } from '../lib/audio'
 import { num } from '../lib/format'
 import { isPage, PAGES } from '../lib/quran'
 import { change, settings, type Paper } from '../lib/state'
 import { useStore } from '../lib/store'
 import { Toggle } from './bits'
 import { Glide } from './Glide'
+import { ReciterRow } from './Reciters'
 import { Sheet } from './Sheet'
 
 const PAPERS: [Paper, string][] = [['auto', t('تلقائي')], ['light', t('أبيض')], ['sepia', t('ورقي')], ['dark', t('ليلي')]]
@@ -21,33 +20,6 @@ export function PaperPicker() {
     </Glide>
   )
 }
-export function ReciterList() {
-  const { reciter } = useStore(settings)
-  return (
-    <ul className="list" role="radiogroup" aria-label={t('القارئ')}>
-      {RECITERS.map((r) => (
-        <li key={r.id}>
-          <button
-            className="row"
-            role="radio"
-            aria-checked={reciter === r.id}
-            onClick={() => {
-              change({ reciter: r.id })
-              player$.reload()
-            }}
-          >
-            <span className="grow">
-              <b>{r.name}</b>
-              {r.style && <span>{r.style}</span>}
-            </span>
-            {reciter === r.id && <Check size={20} aria-hidden />}
-          </button>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 export function ReaderSheet({ open, onClose, page, onPage }: { open: boolean; onClose: () => void; page: number; onPage: (p: number) => void }) {
   const { tajweed } = useStore(settings)
   const [to, setTo] = useState('')
@@ -55,7 +27,10 @@ export function ReaderSheet({ open, onClose, page, onPage }: { open: boolean; on
   return (
     <Sheet open={open} onClose={onClose} title={t('القراءة')}>
       <PaperPicker />
-      <div className="list"><Toggle label={t('ألوان التجويد')} on={tajweed} onChange={(v) => change({ tajweed: v })} /></div>
+      <div className="list">
+        <Toggle label={t('ألوان التجويد')} on={tajweed} onChange={(v) => change({ tajweed: v })} />
+        <ReciterRow />
+      </div>
       <form
         style={{ display: 'flex', gap: 10 }}
         onSubmit={(e) => {
@@ -68,8 +43,6 @@ export function ReaderSheet({ open, onClose, page, onPage }: { open: boolean; on
         <input className="field" inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} placeholder={t('الصفحة، من ١ إلى {0}. الآن {1}', num(PAGES), num(page))} aria-label={t('رقم الصفحة')} />
         <button className="btn" disabled={!isPage(wanted)}>{t('انتقل')}</button>
       </form>
-      <h3 className="section" style={{ marginTop: 6 }}>{t('القارئ')}</h3>
-      <ReciterList />
     </Sheet>
   )
 }

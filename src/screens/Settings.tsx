@@ -2,7 +2,6 @@ import { cityName, t } from '../lib/i18n'
 import { Check, KeyRound, LogOut } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { reciterName } from '../lib/audio'
 import { num } from '../lib/format'
 import { hijri, hijriText } from '../lib/hijri'
 import { tell } from '../lib/island'
@@ -15,7 +14,8 @@ import { Avatar, Bar, Chevron, Toggle } from '../ui/bits'
 import { useNow } from '../ui/hooks'
 import { Appearance } from '../ui/Appearance'
 import { PlaceSheet } from '../ui/PlaceSheet'
-import { PaperPicker, ReciterList } from '../ui/ReaderSheet'
+import { PaperPicker } from '../ui/ReaderSheet'
+import { ReciterRow } from '../ui/Reciters'
 import { Sheet } from '../ui/Sheet'
 import { useMood } from '../ui/mood'
 
@@ -86,7 +86,7 @@ export default function Settings() {
   useMood(null, 0.36)
   const s = useStore(settings)
   const now = useNow(60_000)
-  const [open, setOpen] = useState<'place' | 'reciter' | null>(null)
+  const [open, setOpen] = useState<'place' | null>(null)
   return (
     <div className="page">
       <Bar back="/" />
@@ -108,7 +108,7 @@ export default function Settings() {
       <div className="glass card"><PaperPicker /></div>
       <div className="glass list">
         <Toggle label={t('ألوان التجويد')} on={s.tajweed} onChange={(v) => change({ tajweed: v })} />
-        <button className="row" onClick={() => setOpen('reciter')}><span className="grow"><b>{t('القارئ')}</b></span><span className="end">{reciterName(s.reciter)}<Chevron /></span></button>
+        <ReciterRow />
         <div className="row">
           <span className="grow"><b>{t('حجم خط الأذكار')}</b><span className="dhikr" style={{ fontSize: s.dhikrSize, color: 'var(--ink)', lineHeight: 1.8 }}>سُبْحَانَ اللَّهِ وَبِحَمْدِهِ</span></span>
           <span style={{ display: 'flex', gap: 6 }}>
@@ -126,7 +126,6 @@ export default function Settings() {
         <Link className="row" to="/about"><span className="grow"><b>{t('عن هداية ومصادرها')}</b></span><Chevron /></Link>
       </div>
       <PlaceSheet open={open === 'place'} onClose={() => setOpen(null)} />
-      <Sheet open={open === 'reciter'} onClose={() => setOpen(null)} title={t('القارئ')}><ReciterList /></Sheet>
     </div>
   )
 }

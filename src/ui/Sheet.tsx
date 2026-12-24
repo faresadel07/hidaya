@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { animate, AnimatePresence, motion, useMotionValue, useMotionValueEvent, usePresence, useReducedMotion, useTransform } from 'motion/react'
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { steady } from './calm'
 import { project, rubber, speedometer } from './physics'
 import { pushed } from './pushed'
 
@@ -95,6 +96,7 @@ function Panel({ title, onClose, children, tall = false }: Shown) {
     if (tall) pushed.set(calm ? 0 : open(v))
   })
   useLayoutEffect(() => {
+    steady(520)
     height.current = (ref.current?.offsetHeight ?? window.innerHeight) + 16
     if (present) {
       if (y.get() > height.current) y.jump(height.current)
@@ -122,6 +124,7 @@ function Panel({ title, onClose, children, tall = false }: Shown) {
   const pull = (at: number) => {
     const g = grab.current
     if (!g) return
+    steady(400)
     g.speed.add(at)
     const to = g.from + at - g.at
     y.set(to < 0 ? rubber(to, 120) : to)

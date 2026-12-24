@@ -1,6 +1,7 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, useVelocity } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, type AriaRole, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { buzz } from '../lib/state'
+import { steady } from './calm'
 import { rubber, speedometer } from './physics'
 
 interface Props {
@@ -11,6 +12,8 @@ interface Props {
   role?: AriaRole
   label: string
   style?: CSSProperties
+  /** A lens of clear glass: the options are seen through it, larger and in their chosen colour. */
+  clear?: boolean
   children: ReactNode
 }
 interface Touch {
@@ -28,7 +31,7 @@ interface Touch {
  * the finger across the options, and lifting the finger chooses. A plain tap stays a plain click,
  * so links, keyboards and screen readers work as they always do. Options carry `data-g`.
  */
-export function Glide({ as = 'div', className, index, role, label, style, children }: Props) {
+export function Glide({ as = 'div', className, index, role, label, style, clear = false, children }: Props) {
   const box = useRef<HTMLElement>(null)
   const calm = useReducedMotion()
   const centre = useMotionValue(0)
@@ -40,14 +43,30 @@ export function Glide({ as = 'div', className, index, role, label, style, childr
   const left = useTransform([centre, width], ([c, w]: number[]) => c - w / 2)
   // A moving lens stretches along its way like a drop of water.
   const speed = useVelocity(centre)
-  const scaleX = useTransform([speed, lift], ([v, l]: number[]) => (calm ? 1 : 1 + Math.min(0.2, Math.abs(v) / 7000) + l * 0.07))
-  const scaleY = useTransform([speed, lift], ([v, l]: number[]) => (calm ? 1 : 1 - Math.min(0.1, Math.abs(v) / 14000) + l * 0.12))
+  const [wider, taller] = clear ? [0.16, 0.34] : [0.07, 0.12]
+  const scaleX = useTransform([speed, lift], ([v, l]: number[]) => (calm ? 1 : 1 + Math.min(0.2, Math.abs(v) / 7000) + l * wider))
+  const scaleY = useTransform([speed, lift], ([v, l]: number[]) => (calm ? 1 : 1 - Math.min(0.1, Math.abs(v) / 14000) + l * taller))
+  // What shows through the clear lens is the same row, held in place while the lens moves over it and enlarged evenly.
+  const twin = {
+    x: useTransform(left, (v) => -v),
+    y: useTransform(top, (v) => -v),
+    originX: useTransform(centre, (v) => `${v}px`),
+    originY: useTransform([top, height], ([y, h]: number[]) => `${y + h / 2}px`),
+    scaleX: useTransform([scaleX, lift], ([s, l]: number[]) => (1 + l * 0.16) / s),
+    scaleY: useTransform([scaleY, lift], ([s, l]: number[]) => (1 + l * 0.16) / s),
+  }
+  // The row itself is not drawn where the lens covers it.
+  const half = useTransform([width, scaleX, shown], ([w, s, o]: number[]) => (w * s * o) / 2)
+  const hole = {
+    '--from': useTransform([centre, half], ([c, h]: number[]) => `${c - h}px`),
+    '--to': useTransform([centre, half], ([c, h]: number[]) => `${c + h}px`),
+  }
 
   const touch = useRef<Touch | null>(null)
   const swallow = useRef(0)
   const now = useRef(index)
   const meter = useRef(speedometer())
-  const options = () => [...(box.current?.querySelectorAll<HTMLElement>('[data-g]') ?? [])]
+  const options = () => [...(box.current?.querySelectorAll<HTMLElement>('[data-g]') ?? [])].filter((n) => !n.closest('.twin'))
   const spring = { type: 'spring', bounce: 0.18, duration: calm ? 0 : 0.42 } as const
   const quick = { type: 'spring', bounce: 0, duration: calm ? 0 : 0.26 } as const
 
@@ -62,9 +81,12 @@ export function Glide({ as = 'div', className, index, role, label, style, childr
   }
   const light = (i: number) => options().forEach((n, k) => n.toggleAttribute('data-over', k === i))
 
+  // The copy inside the lens has no box of its own to take its width from.
+  const spread = () => clear && box.current?.style.setProperty('--row', `${box.current.clientWidth}px`)
   const first = useRef(true)
   useLayoutEffect(() => {
     now.current = index
+    spread()
     if (touch.current?.held) return
     place(index, first.current ? 'now' : {})
     first.current = false
@@ -78,6 +100,7 @@ export function Glide({ as = 'div', className, index, role, label, style, childr
     const o = new ResizeObserver(() => {
       if (el.offsetWidth === size) return
       size = el.offsetWidth
+      spread()
       if (!touch.current) place(now.current, 'now')
     })
     o.observe(el)
@@ -125,6 +148,7 @@ export function Glide({ as = 'div', className, index, role, label, style, childr
     const d = touch.current
     if (!d || d.held) return
     d.held = true
+    steady(300)
     finger.current = follow(d.x)
     if (index < 0) {
       place(d.over, 'now')
@@ -141,6 +165,7 @@ export function Glide({ as = 'div', className, index, role, label, style, childr
     window.clearTimeout(touch.current?.hold)
     touch.current = null
     gap.stop()
+    steady(560)
     animate(lift, 0, spring)
     if (index < 0) animate(shown, 0, { duration: 0.2 })
     box.current?.toggleAttribute('data-lift', false)
@@ -150,7 +175,7 @@ export function Glide({ as = 'div', className, index, role, label, style, childr
   return (
     <Box
       ref={box as React.RefObject<HTMLDivElement>}
-      className={`glide ${className}`}
+      className={`glide ${clear ? 'clear ' : ''}${className}`}
       role={role}
       aria-label={label}
       style={style}
@@ -171,6 +196,7 @@ export function Glide({ as = 'div', className, index, role, label, style, childr
           d.moved = true
           box.current?.setPointerCapture(e.pointerId)
         }
+        steady(300)
         d.x = e.clientX
         meter.current.add(e.clientX)
         hold()
@@ -222,8 +248,11 @@ export function Glide({ as = 'div', className, index, role, label, style, childr
       onDragStart={(e: React.DragEvent) => e.preventDefault()}
       onContextMenu={(e: MouseEvent) => touch.current && e.preventDefault()}
     >
-      <motion.span className="lens" aria-hidden style={{ x: left, y: top, width, height, scaleX, scaleY, opacity: shown }} />
-      {children}
+      {clear && <motion.div className="opts" style={hole as object}>{children}</motion.div>}
+      <motion.span className="lens" aria-hidden style={{ x: left, y: top, width, height, scaleX, scaleY, opacity: shown }}>
+        {clear && <motion.div className="twin" inert style={twin}>{children}</motion.div>}
+      </motion.span>
+      {!clear && children}
     </Box>
   )
 }
