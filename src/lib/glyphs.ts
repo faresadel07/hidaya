@@ -16,17 +16,17 @@ export interface PageFont {
   family: string
   palette: string
   /** The letters of this font are black, and the page turns them light. */
-  flip: boolean
+  darkInk: boolean
 }
 function source(page: number, ink: Ink, tajweed: boolean): PageFont & { path: string } {
   // On black paper the light colours are inverted instead of asking the font for its night colours: a browser that ignored that would leave black on black.
-  if (tajweed && colrv1()) return { family: `qcf${page}`, path: `v4/colrv1/woff2/p${page}`, palette: ink === 'sepia' ? '--sepia' : 'normal', flip: ink === 'dark' }
+  if (tajweed && colrv1()) return { family: `qcf${page}`, path: `v4/colrv1/woff2/p${page}`, palette: ink === 'sepia' ? '--sepia' : 'normal', darkInk: ink === 'dark' }
   if (tajweed && svg()) {
     const tone = ink === 'dark' ? 'dark' : 'light'
-    return { family: `qcf${page}-${tone}`, path: `v4/ot-svg/${tone}/woff2/p${page}`, palette: 'normal', flip: false }
+    return { family: `qcf${page}-${tone}`, path: `v4/ot-svg/${tone}/woff2/p${page}`, palette: 'normal', darkInk: false }
   }
   // Plain letters take the colour of the text around them.
-  return { family: `qcf${page}-plain`, path: `v2/woff2/p${page}`, palette: 'normal', flip: false }
+  return { family: `qcf${page}-plain`, path: `v2/woff2/p${page}`, palette: 'normal', darkInk: false }
 }
 
 /** The first source, and the second as soon as the first fails or takes too long. */

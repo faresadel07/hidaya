@@ -39,8 +39,8 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: |
           npm ci && npm run build && mv dist /tmp/new
-          git checkout -q 03e5495 -- src static vite.config.ts && npm run build && mv dist /tmp/old
-          git checkout -q HEAD -- . && mkdir dist && cp -r /tmp/new/* dist/
+          rm -rf src && git checkout -q 03e5495 -- src static vite.config.ts && npm run build && mv dist /tmp/old
+          rm -rf src && git checkout -q HEAD -- . && mkdir dist && cp -r /tmp/new/* dist/
           (nohup npx vite preview --port 5180 --strictPort > /dev/null 2>&1 &)
           (nohup npx vite preview --port 5179 --strictPort --outDir /tmp/old > /dev/null 2>&1 &)
           sleep 5

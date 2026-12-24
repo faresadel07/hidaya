@@ -360,7 +360,7 @@ nav.glide, .acts.glide, .tools-bar.glide { touch-action: none; }
 .spread.two .leaf .running { padding-inline: 0; }
 .leaf .lines { flex: 1; min-height: 0; container-type: size; display: grid; place-content: center; }
 .leaf .fit { --fs: min(calc(100cqw / 16.62), calc(100cqh / 15 / 1.7)); --lh: min(calc(100cqh / 15), calc(var(--fs) * 2.3)); font-size: var(--fs); width: 16.62em; }
-.leaf .fit.flip { filter: invert(1) hue-rotate(180deg); --t: #0d0d0b; --t2: #65615c; --hl: rgb(30 110 230 / 0.3); --play: rgb(235 165 40 / 0.34); }
+.leaf .fit.inverted { filter: invert(1) hue-rotate(180deg) brightness(1.15); color: var(--t); --t: #0d0d0b; --t2: #65615c; --hl: rgb(30 110 230 / 0.3); --play: rgb(235 165 40 / 0.34); }
 .line { height: var(--lh); line-height: var(--lh); display: flex; justify-content: center; white-space: nowrap; }
 .line span[data-a] { display: inline-block; height: 100%; cursor: pointer; transition: background-color 0.18s; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .line span.sel { background: var(--hl); }

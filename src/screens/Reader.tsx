@@ -98,7 +98,7 @@ const Leaf = memo(function Leaf({ page, lines, text, ink, tajweed, from, to, pla
       <div className="lines">
         {state?.ok || (!state && !(late && text)) ? (
           <div
-            className={state?.font.flip ? 'fit flip' : 'fit'}
+            className={state?.font.darkInk ? 'fit inverted' : 'fit'}
             style={{ fontFamily: state?.font.family, fontPalette: state?.font.palette, opacity: state ? 1 : 0, transition: 'opacity .25s' } as CSSProperties}
           >
             {lines.map((line, i) => {
