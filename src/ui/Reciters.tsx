@@ -14,8 +14,10 @@ const close = () => listening.set(null)
 function ReciterList({ onChosen }: { onChosen: () => void }) {
   const { reciter } = useStore(settings)
   const [query, setQuery] = useState('')
-  const q = fold(query.trim()).toLowerCase()
-  const found = RECITERS.filter((r) => fold(r.name).toLowerCase().includes(q) || (r.style && fold(r.style).toLowerCase().includes(q)))
+  // Arabic letters are compared without their marks and hamzas, Latin ones without case and hyphens.
+  const plain = (s: string) => (/[a-z]/i.test(s) ? s.toLowerCase().replace(/[^a-z ]/g, ' ') : fold(s))
+  const q = plain(query).trim()
+  const found = RECITERS.filter((r) => plain(`${r.name} ${r.style ?? ''}`).includes(q))
   return (
     <>
       <input className="field search" type="search" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('ابحث عن قارئ')} aria-label={t('ابحث عن قارئ')} />
@@ -59,7 +61,7 @@ export function ReciterRow() {
   )
 }
 
-const REACH = [['page', t('هذه الصفحة')], ['surah', t('حتى آخر السورة')], ['all', t('متواصل')]] as const
+const REACH = [['page', t('هذه الصفحة')], ['surah', t('السورة')], ['all', t('متواصل')]] as const
 type Reach = (typeof REACH)[number][0]
 const reached = createStore<Reach>('all')
 const lastOf = (from: number, reach: Reach) => {

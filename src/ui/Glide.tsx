@@ -112,6 +112,31 @@ export function Glide({ as = 'div', className, index, role, label, style, clear 
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // The first drawing of the glass takes the graphics chip a moment. It happens unseen while nobody is touching, so the first touch is smooth.
+  useEffect(() => {
+    const el = box.current
+    if (!clear || !el) return
+    const timer = window.setTimeout(() => {
+      if (touch.current) return
+      const [at, seen] = [centre.get(), shown.get()]
+      el.toggleAttribute('data-warm', true)
+      lift.jump(0.02)
+      centre.jump(at + 0.5)
+      if (!seen) shown.jump(0.01)
+      window.setTimeout(() => {
+        el.toggleAttribute('data-warm', false)
+        if (touch.current) return
+        lift.jump(0)
+        if (index < 0) centre.jump(at)
+        else place(now.current, 'now')
+        shown.jump(seen)
+      }, 120)
+    }, 1800)
+    return () => window.clearTimeout(timer)
+    // Once, after the row is in place.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   /** The option under the finger; along a bar the nearest one, so the finger may stray above or below. */
   const under = (x: number, y: number) => {
     const el = box.current!.getBoundingClientRect()
