@@ -12,7 +12,7 @@
   --hair: rgb(255 255 255 / 0.13);
   --fill: rgb(255 255 255 / 0.12);
   --fill-2: rgb(255 255 255 / 0.2);
-  --glass: rgb(20 28 60 / 0.72);
+  --glass: rgb(19 27 58 / 0.84);
   --glass-heavy: rgb(16 24 50 / 0.72);
   --solid: #fff;
   --on-solid: #101a3a;
@@ -21,7 +21,7 @@
   --tabs: rgb(255 255 255 / 0.07);
   --through: blur(14px) saturate(190%) brightness(0.62);
   --rim: 206 218 255;
-  --rim-high: 0.55;
+  --rim-high: 0.46;
   --rim-low: 0.1;
   --tint: #ffd08a;
   --switch: rgb(255 255 255 / 0.2);
