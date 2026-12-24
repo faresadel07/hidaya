@@ -7,11 +7,6 @@ const MIRROR = 'https://cdn.jsdelivr.net/gh/quran/quran.com-frontend-next@4e2473
 const PATIENCE = 2500
 const LIMIT = 20_000
 
-const tech = (name: string) => CSS.supports(`font-tech(${name})`)
-const colrv1 = () => tech('color-COLRv1') && CSS.supports('font-palette: --x')
-/** Safari has long drawn SVG letters; before `font-tech` there was no way to ask. */
-const svg = () => tech('color-SVG') || (/AppleWebKit/.test(navigator.userAgent) && !/Chrom|Android/.test(navigator.userAgent))
-
 export interface PageFont {
   family: string
   palette: string
@@ -19,12 +14,10 @@ export interface PageFont {
   darkInk: boolean
 }
 function source(page: number, ink: Ink, tajweed: boolean): PageFont & { path: string } {
+  // Flat colour layers (COLR version 0, whatever the folder is called), which every browser draws. The same letters exist as SVG,
+  // but Safari on iOS 27 loads those and paints nothing (WebKit bug 326263), and the simulator does not show it. Never use them.
   // On black paper the light colours are inverted instead of asking the font for its night colours: a browser that ignored that would leave black on black.
-  if (tajweed && colrv1()) return { family: `qcf${page}`, path: `v4/colrv1/woff2/p${page}`, palette: ink === 'sepia' ? '--sepia' : 'normal', darkInk: ink === 'dark' }
-  if (tajweed && svg()) {
-    const tone = ink === 'dark' ? 'dark' : 'light'
-    return { family: `qcf${page}-${tone}`, path: `v4/ot-svg/${tone}/woff2/p${page}`, palette: 'normal', darkInk: false }
-  }
+  if (tajweed) return { family: `qcf${page}`, path: `v4/colrv1/woff2/p${page}`, palette: ink === 'sepia' ? '--sepia' : 'normal', darkInk: ink === 'dark' }
   // Plain letters take the colour of the text around them.
   return { family: `qcf${page}-plain`, path: `v2/woff2/p${page}`, palette: 'normal', darkInk: false }
 }
