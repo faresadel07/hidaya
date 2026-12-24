@@ -9,7 +9,7 @@ const p = await c.newPage(); const errs=[]
 p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>['error','warning'].includes(m.type())&&errs.push(m.text().slice(0,200)))
 const cdp = await c.newCDPSession(p)
 const T=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]})
-const w=(ms)=>p.waitForTimeout(ms)
+const slowly=+(process.env.SLOW??1), w=(ms)=>p.waitForTimeout(ms*slowly)
 const drag=async(pts,{hold=0,step=14,mid}={})=>{ await T('touchStart',...pts[0]); if(hold) await w(hold); for(let i=1;i<pts.length;i++){const [a,z]=[pts[i-1],pts[i]]; for(let k=1;k<=step;k++){await T('touchMove',a[0]+(z[0]-a[0])*k/step,a[1]+(z[1]-a[1])*k/step); await w(9)}} if(mid) await mid(); await T('touchEnd') }
 const mid=async(sel)=>{const r=await p.locator(sel).first().boundingBox(); return [r.x+r.width/2,r.y+r.height/2]}
 const url=()=>new URL(p.url()).pathname

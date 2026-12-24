@@ -22,7 +22,7 @@ jobs:
       - if: matrix.run != 'checks'
         run: npm run build && (nohup npx vite preview --port 5180 --strictPort > preview.log 2>&1 &) && sleep 4
       - if: matrix.run != 'checks'
-        run: node ios/${{ matrix.run }}
+        run: SLOW=2 node ios/${{ matrix.run }}
       - id: name
         if: always()
         run: echo "n=$(echo '${{ matrix.run }}' | tr ' ./' '---')" >> $GITHUB_OUTPUT
