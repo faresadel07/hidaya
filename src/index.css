@@ -362,7 +362,7 @@ nav.glide, .acts.glide, .tools-bar.glide { touch-action: none; }
 .leaf .running { display: flex; justify-content: space-between; align-items: center; height: 44px; font-size: 0.88rem; font-weight: 550; color: var(--t2); padding-inline: 8px; flex: none; }
 .reader[data-guest] .leaf .running { padding-inline-start: 44px; }
 .spread.two .leaf .running { padding-inline: 0; }
-.leaf .lines { flex: 1; min-height: 0; container-type: size; display: grid; place-content: center; }
+.leaf .lines { position: relative; flex: 1; min-height: 0; container-type: size; display: grid; place-content: center; }
 .leaf .fit { --fs: min(calc(100cqw / 16.62), calc(100cqh / 15 / 1.7)); --lh: min(calc(100cqh / 15), calc(var(--fs) * 2.3)); font-size: var(--fs); width: 16.62em; }
 .leaf .fit.inverted { filter: invert(1) hue-rotate(180deg) brightness(1.15); color: var(--t); --t: #0d0d0b; --t2: #65615c; --hl: rgb(30 110 230 / 0.3); --play: rgb(235 165 40 / 0.34); }
 .line { height: var(--lh); line-height: var(--lh); display: flex; justify-content: center; white-space: nowrap; }
