@@ -1,24 +1,26 @@
 import { EN, t } from '../lib/i18n'
-import { Search, X } from 'lucide-react'
-import { useDeferredValue, useMemo, useState } from 'react'
+import { Check, Search, X } from 'lucide-react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { addDays, dayIn } from '../../shared/streak'
 import { count, num } from '../lib/format'
 import { firstOnPage, fold, JUZ, loadSearch, loadText, PAGES, pageOf, placeOf, SURAHS, surahName, surahTitle } from '../lib/quran'
 import { bookmarks, khatma, reading, settings } from '../lib/state'
 import { useStore } from '../lib/store'
-import { Ring } from '../ui/bits'
+import { Ring } from './bits'
 import { ago } from '../lib/format'
-import { useData } from '../ui/hooks'
-import { Sheet } from '../ui/Sheet'
-import { useMood } from '../ui/mood'
+import { useData } from './hooks'
+import { Sheet } from './Sheet'
+import { Glide } from './Glide'
 
 const verses = (n: number) => count(n, 'آية واحدة', 'آيتان', 'آيات', 'آية')
 
-function Results({ query }: { query: string }) {
+function Results({ query, onGo }: { query: string; onGo: () => void }) {
   const index = useData('search', loadSearch)
   const text = useData('text', loadText).data
   const q = fold(query)
+  // English names of surahs are looked up by their Latin letters alone.
+  const latin = EN ? query.toLowerCase().replace(/[^a-z]/g, '') : ''
   const { hits, total } = useMemo(() => {
     const hits: number[] = []
     let total = 0
@@ -30,20 +32,20 @@ function Results({ query }: { query: string }) {
       })
     return { hits, total }
   }, [index.data, q])
-  const surahs = SURAHS.filter((s) => q.length > 1 && (fold(s.name).includes(q.replace(/^سوره /, '')) || (EN && surahName(s).toLowerCase().replace(/[^a-z]/g, '').includes(q.toLowerCase().replace(/[^a-z]/g, '') || '-'))))
-  if (index.error) return <div className="glass empty"><p>{t('البحث غير متاح دون اتصال أول مرة.')}</p><button className="btn small" onClick={index.retry}>{t('إعادة المحاولة')}</button></div>
-  if (q.length < 2) return <p className="muted">{t('اكتب كلمة من الآية أو اسم السورة.')}</p>
+  const surahs = SURAHS.filter((s) => (q.length > 1 && fold(s.name).includes(q.replace(/^سوره /, ''))) || (latin.length > 1 && surahName(s).toLowerCase().replace(/[^a-z]/g, '').includes(latin)))
+  if (index.error) return <div className="empty"><p>{t('البحث غير متاح دون اتصال أول مرة.')}</p><button className="btn small" onClick={index.retry}>{t('إعادة المحاولة')}</button></div>
+  if (q.length < 2 && latin.length < 2) return <p className="muted">{t('اكتب كلمة من الآية أو اسم السورة.')}</p>
   return (
     <>
-      {surahs.length > 0 && <ul className="glass list">{surahs.slice(0, 5).map((s) => <li key={s.n}><Link className="row" to={`/mushaf/${s.page}?ayah=${s.first}&read`}><span className="tile num">{num(s.n)}</span><span className="grow"><b>{surahTitle(s)}</b></span></Link></li>)}</ul>}
-      {index.data && <p className="muted" role="status">{total ? `${verses(total)}${total > hits.length ? t('، أول {0}', num(hits.length)) : ''}` : t('لا توجد نتائج. تأكد من الإملاء أو جرّب كلمة أخرى.')}</p>}
+      {surahs.length > 0 && <ul className="list">{surahs.slice(0, 5).map((s) => <li key={s.n}><Link className="row" replace onClick={onGo} to={`/mushaf/${s.page}?ayah=${s.first}&read`}><span className="tile num">{num(s.n)}</span><span className="grow"><b>{surahTitle(s)}</b></span></Link></li>)}</ul>}
+      {index.data && !(latin && surahs.length) && <p className="muted" role="status">{total ? `${verses(total)}${total > hits.length ? t('، أول {0}', num(hits.length)) : ''}` : t('لا توجد نتائج. تأكد من الإملاء أو جرّب كلمة أخرى.')}</p>}
       {hits.length > 0 && (
-        <ul className="glass list">
+        <ul className="list">
           {hits.map((id) => {
             const { surah, ayah } = placeOf(id)
             return (
               <li key={id}>
-                <Link className="row" to={`/mushaf/${pageOf(id)}?ayah=${id}`} style={{ display: 'block', paddingBlock: 14 }}>
+                <Link className="row" replace onClick={onGo} to={`/mushaf/${pageOf(id)}?ayah=${id}`} style={{ display: 'block', paddingBlock: 14 }}>
                   <p className="ayah" style={{ fontSize: '1.35rem', textAlign: 'start', lineHeight: 1.95 }}>{text?.[id - 1]}</p>
                   <p className="muted">{surahName(surah)} {num(ayah)}</p>
                 </Link>
@@ -79,7 +81,7 @@ function Khatma() {
   }
   return (
     <>
-      <button className="glass row" style={{ minHeight: 76 }} onClick={() => setOpen(true)}>
+      <button className="row card-row" onClick={() => setOpen(true)}>
         <Ring value={value} size={46} color="var(--good)"><span className="num" style={{ fontSize: '.78rem', fontWeight: 650 }}>{t('{0}٪', num(Math.round(value * 100)))}</span></Ring>
         <span className="grow">{body}</span>
       </button>
@@ -103,58 +105,52 @@ function Khatma() {
 }
 
 const VIEWS = [['surahs', t('السور')], ['juz', t('الأجزاء')], ['marks', t('العلامات')]] as const
-export default function Mushaf() {
-  useMood(null, 0.28)
+function Index({ page, search, onGo }: { page: number; search: boolean; onGo: () => void }) {
   const [view, setView] = useState<(typeof VIEWS)[number][0]>('surahs')
   const [query, setQuery] = useState('')
   const slow = useDeferredValue(query)
-  const { page, at } = useStore(reading)
   const marks = useStore(bookmarks)
   const { place } = useStore(settings)
-  const here = placeOf(firstOnPage(page)).surah
+  const here = placeOf(firstOnPage(page)).surah.n
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (search) field.current?.focus({ preventScroll: true })
+  }, [search])
   return (
-    <div className="page">
-      <h1 className="title">{t('المصحف')}</h1>
-      <div className="glass search">
-        <input className="field" style={{ paddingInlineStart: 48, background: 'none' }} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('ابحث في القرآن الكريم')} aria-label={t('ابحث في القرآن الكريم')} enterKeyHint="search" />
-        <Search size={20} aria-hidden style={{ position: 'absolute', insetInlineStart: 17, top: 16, opacity: 0.8 }} />
-        {query && <button className="round" style={{ position: 'absolute', insetInlineEnd: 4, top: 4 }} onClick={() => setQuery('')} aria-label={t('مسح البحث')}><X size={18} /></button>}
+    <>
+      <div className="search">
+        <input ref={field} className="field" style={{ paddingInlineStart: 46 }} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('ابحث في القرآن الكريم')} aria-label={t('ابحث في القرآن الكريم')} enterKeyHint="search" />
+        <Search size={20} aria-hidden style={{ position: 'absolute', insetInlineStart: 15, top: 14, opacity: 0.7 }} />
+        {query && <button className="round" style={{ position: 'absolute', insetInlineEnd: 2, top: 2 }} onClick={() => setQuery('')} aria-label={t('مسح البحث')}><X size={18} /></button>}
       </div>
-      {query.trim() ? (
-        <Results query={slow} />
+      {query.trim() || search ? (
+        <Results query={slow} onGo={onGo} />
       ) : (
         <>
-          <Link className="glass row" to={`/mushaf/${page}`} style={{ minHeight: 84 }}>
-            <span className="surah-name" dir="ltr" aria-hidden>{String(here.n).padStart(3, '0')}</span>
-            <span className="grow">
-              <b>{at ? t('أكمل من حيث وقفت') : t('ابدأ القراءة')}</b>
-              <span>{t('{0}، صفحة {1}', surahTitle(here), num(page))}</span>
-            </span>
-          </Link>
           <Khatma />
-          <div style={{ display: 'flex', gap: 8, marginTop: 6 }} role="tablist" aria-label={t('الفهرس')}>
-            {VIEWS.map(([id, name]) => <button key={id} className="chip" role="tab" aria-selected={view === id} onClick={() => setView(id)}>{name}</button>)}
-          </div>
+          <Glide className="segmented" role="tablist" label={t('الفهرس')} index={VIEWS.findIndex(([id]) => id === view)}>
+            {VIEWS.map(([id, name]) => <button key={id} data-g role="tab" aria-selected={view === id} onClick={() => setView(id)}>{name}</button>)}
+          </Glide>
           {view === 'surahs' && (
-            <ul className="glass list">
+            <ul className="list">
               {SURAHS.map((s) => (
                 <li key={s.n}>
-                  <Link className="row" to={`/mushaf/${s.page}?ayah=${s.first}&read`}>
+                  <Link className="row" replace onClick={onGo} to={`/mushaf/${s.page}?ayah=${s.first}&read`}>
                     <span className="tile num">{num(s.n)}</span>
                     <span className="grow"><b>{surahName(s)}</b><span>{s.makki ? t('مكية') : t('مدنية')}{t('، ')}{verses(s.ayat)}</span></span>
-                    <span className="end num">{num(s.page)}</span>
+                    <span className="end num">{s.n === here && <Check size={18} aria-label={t('تقرأ هنا')} />}{num(s.page)}</span>
                   </Link>
                 </li>
               ))}
             </ul>
           )}
           {view === 'juz' && (
-            <ul className="glass list">
+            <ul className="list">
               {JUZ.map((id, i) => {
                 const { surah, ayah } = placeOf(id)
                 return (
                   <li key={id}>
-                    <Link className="row" to={`/mushaf/${pageOf(id)}?ayah=${id}&read`}>
+                    <Link className="row" replace onClick={onGo} to={`/mushaf/${pageOf(id)}?ayah=${id}&read`}>
                       <span className="tile num">{num(i + 1)}</span>
                       <span className="grow"><b>{t('الجزء {0}', num(i + 1))}</b><span>{t('من {0} {1}', surahName(surah), num(ayah))}</span></span>
                       <span className="end num">{num(pageOf(id))}</span>
@@ -166,12 +162,12 @@ export default function Mushaf() {
           )}
           {view === 'marks' &&
             (marks.length ? (
-              <ul className="glass list">
+              <ul className="list">
                 {marks.map((m) => {
                   const { surah, ayah } = placeOf(m.id)
                   return (
                     <li key={m.id}>
-                      <Link className="row" to={`/mushaf/${pageOf(m.id)}?ayah=${m.id}`}>
+                      <Link className="row" replace onClick={onGo} to={`/mushaf/${pageOf(m.id)}?ayah=${m.id}`}>
                         <span className="grow"><b>{surahName(surah)} {num(ayah)}</b><span>{ago(new Date(m.at), place.tz)}</span></span>
                         <span className="end num">{num(pageOf(m.id))}</span>
                       </Link>
@@ -180,10 +176,19 @@ export default function Mushaf() {
                 })}
               </ul>
             ) : (
-              <div className="glass empty"><p>{t('المس أي آية في المصحف ثم اختر حفظ، وستجدها هنا.')}</p></div>
+              <div className="empty"><p>{t('المس أي آية في المصحف ثم اختر حفظ، وستجدها هنا.')}</p></div>
             ))}
         </>
       )}
-    </div>
+    </>
+  )
+}
+
+/** Search, surahs, juz, bookmarks and the reading plan, over the page being read. */
+export function IndexSheet({ open, search, onClose, page }: { open: boolean; search: boolean; onClose: () => void; page: number }) {
+  return (
+    <Sheet open={open} onClose={onClose} title={search ? t('بحث') : t('الفهرس')} tall>
+      <Index page={page} search={search} onGo={onClose} />
+    </Sheet>
   )
 }

@@ -5,6 +5,7 @@ import { settings } from '../lib/state'
 import { useStore } from '../lib/store'
 import type { Control, ShotName } from '../scene/stage'
 import { useLook } from './mode'
+import { settle } from './kit'
 import { mood, scrubbing, stageView } from './mood'
 
 const SHOT: Record<string, ShotName> = { '/': 'court', '/mushaf': 'gate', '/adhkar': 'arcade', '/friends': 'pool' }
@@ -76,6 +77,7 @@ export function SkyView() {
         made.centre(stageView.get().centre)
       })
       .catch((e: unknown) => console.warn('scene:', e))
+      .finally(settle)
     const follow = stageView.subscribe(() => {
       const { scroll, centre } = stageView.get()
       if (dusk.current) dusk.current.style.opacity = String(scroll * 0.42)

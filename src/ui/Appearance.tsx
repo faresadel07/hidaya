@@ -4,6 +4,7 @@ import { num } from '../lib/format'
 import { change, settings, type Lang, type Mode } from '../lib/state'
 import { useStore } from '../lib/store'
 import { Toggle } from './bits'
+import { Glide } from './Glide'
 
 const MODES: { id: Mode; name: string; sky: string; card: string; orb: string }[] = [
   { id: 'auto', name: t('تلقائي'), sky: 'linear-gradient(115deg, #3f86cf 0 50%, #0c1230 50%)', card: 'rgb(255 255 255 / .35)', orb: '#ffd48a' },
@@ -38,14 +39,14 @@ export function Appearance() {
   return (
     <>
       <div className="glass card stack">
-        <div className="modes" role="radiogroup" aria-label={t('وضع العرض')}>
+        <Glide className="modes" role="radiogroup" label={t('وضع العرض')} index={MODES.findIndex((m) => m.id === s.mode)}>
           {MODES.map((m) => (
-            <button key={m.id} role="radio" aria-checked={s.mode === m.id} onClick={() => change({ mode: m.id })}>
+            <button key={m.id} data-g role="radio" aria-checked={s.mode === m.id} onClick={() => change({ mode: m.id })}>
               <i style={{ background: m.sky, '--card': m.card, '--orb': m.orb } as CSSProperties} />
               {m.name}
             </button>
           ))}
-        </div>
+        </Glide>
         <p className="muted" style={{ textAlign: 'center' }}>{HINTS[s.mode]}</p>
         {(s.mode === 'comfort' || (s.mode === 'auto' && s.comfortAtNight)) && <Slide label={t('قوة الدفء')} value={s.warmth} onChange={(warmth) => change({ warmth })} />}
         <Slide label={t('تعتيم إضافي')} value={s.dim} onChange={(dim) => change({ dim })} />
@@ -54,10 +55,10 @@ export function Appearance() {
         {s.mode === 'auto' && <Toggle label={t('راحة العين ليلا')} hint={t('من العشاء إلى الفجر، تلقائيا')} on={s.comfortAtNight} onChange={(comfortAtNight) => change({ comfortAtNight })} />}
         <div className="row">
           <span className="grow"><b>{t('اللغة')}</b></span>
-          <div className="segmented" role="radiogroup" aria-label={t('اللغة')} style={{ width: 190 }}>
-            <button role="radio" aria-checked={!EN} lang="ar" onClick={() => speak('ar')}>العربية</button>
-            <button role="radio" aria-checked={EN} lang="en" onClick={() => speak('en')}>English</button>
-          </div>
+          <Glide className="segmented" role="radiogroup" label={t('اللغة')} style={{ width: 190 }} index={EN ? 1 : 0}>
+            <button data-g role="radio" aria-checked={!EN} lang="ar" onClick={() => speak('ar')}>العربية</button>
+            <button data-g role="radio" aria-checked={EN} lang="en" onClick={() => speak('en')}>English</button>
+          </Glide>
         </div>
       </div>
     </>

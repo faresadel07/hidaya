@@ -1,6 +1,7 @@
-import { t } from '../lib/i18n'
+import { DIR, t } from '../lib/i18n'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { buzz } from '../lib/state'
 import { useBack } from './nav'
 
 export function Ring({ value, size = 44, width = 4, color = 'currentColor', children }: { value: number; size?: number; width?: number; color?: string; children?: ReactNode }) {
@@ -64,9 +65,41 @@ export function Bar({ back, children }: { back?: string; children?: ReactNode })
 }
 export const Chevron = () => <ChevronLeft size={18} opacity={0.6} aria-hidden />
 
+/** A row with a switch. The switch can be tapped, or slid with the finger. */
 export function Toggle({ label, hint, on, onChange, disabled }: { label: string; hint?: string; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  const slide = useRef<{ x: number; on: boolean; now: boolean; moved: boolean } | null>(null)
+  const swallow = useRef(0)
   return (
-    <button className="row" role="switch" aria-checked={on} onClick={() => onChange(!on)} disabled={disabled}>
+    <button
+      className="row"
+      role="switch"
+      aria-checked={on}
+      disabled={disabled}
+      onClick={() => {
+        if (performance.now() > swallow.current) onChange(!on)
+      }}
+      onPointerDown={(e) => {
+        if (e.isPrimary && (e.target as Element).closest('.switch')) slide.current = { x: e.clientX, on, now: on, moved: false }
+      }}
+      onPointerMove={(e) => {
+        const s = slide.current
+        if (!s) return
+        const dx = -DIR * (e.clientX - s.x)
+        if (!s.moved && Math.abs(dx) < 5) return
+        if (!s.moved) e.currentTarget.setPointerCapture(e.pointerId)
+        s.moved = true
+        const want = s.on ? dx > -12 : dx > 12
+        if (want === s.now) return
+        s.now = want
+        buzz(6)
+        onChange(want)
+      }}
+      onPointerUp={() => {
+        if (slide.current?.moved) swallow.current = performance.now() + 350
+        slide.current = null
+      }}
+      onPointerCancel={() => (slide.current = null)}
+    >
       <span className="grow">
         <b>{label}</b>
         {hint && <span>{hint}</span>}

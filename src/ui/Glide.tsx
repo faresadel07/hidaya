@@ -1,0 +1,229 @@
+import { animate, motion, useMotionValue, useReducedMotion, useTransform, useVelocity } from 'motion/react'
+import { useEffect, useLayoutEffect, useRef, type AriaRole, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { buzz } from '../lib/state'
+import { rubber, speedometer } from './physics'
+
+interface Props {
+  as?: 'nav' | 'div'
+  className: string
+  /** The chosen option, or -1 for a row of actions, where the lens shows only under the finger. */
+  index: number
+  role?: AriaRole
+  label: string
+  style?: CSSProperties
+  children: ReactNode
+}
+interface Touch {
+  id: number
+  x: number
+  y: number
+  over: number
+  held: boolean
+  moved: boolean
+  hold: number
+}
+
+/**
+ * A row of options with one lens over the chosen one. Press anywhere and slide: the lens follows
+ * the finger across the options, and lifting the finger chooses. A plain tap stays a plain click,
+ * so links, keyboards and screen readers work as they always do. Options carry `data-g`.
+ */
+export function Glide({ as = 'div', className, index, role, label, style, children }: Props) {
+  const box = useRef<HTMLElement>(null)
+  const calm = useReducedMotion()
+  const centre = useMotionValue(0)
+  const top = useMotionValue(0)
+  const width = useMotionValue(0)
+  const height = useMotionValue(0)
+  const lift = useMotionValue(0)
+  const shown = useMotionValue(index < 0 ? 0 : 1)
+  const left = useTransform([centre, width], ([c, w]: number[]) => c - w / 2)
+  // A moving lens stretches along its way like a drop of water.
+  const speed = useVelocity(centre)
+  const scaleX = useTransform([speed, lift], ([v, l]: number[]) => (calm ? 1 : 1 + Math.min(0.2, Math.abs(v) / 7000) + l * 0.07))
+  const scaleY = useTransform([speed, lift], ([v, l]: number[]) => (calm ? 1 : 1 - Math.min(0.1, Math.abs(v) / 14000) + l * 0.12))
+
+  const touch = useRef<Touch | null>(null)
+  const swallow = useRef(0)
+  const now = useRef(index)
+  const meter = useRef(speedometer())
+  const options = () => [...(box.current?.querySelectorAll<HTMLElement>('[data-g]') ?? [])]
+  const spring = { type: 'spring', bounce: 0.18, duration: calm ? 0 : 0.42 } as const
+  const quick = { type: 'spring', bounce: 0, duration: calm ? 0 : 0.26 } as const
+
+  const place = (i: number, how: { velocity?: number } | 'now') => {
+    const n = options()[i]
+    if (!n) return
+    const goal = [n.offsetLeft + n.offsetWidth / 2, n.offsetTop, n.offsetWidth, n.offsetHeight]
+    ;[centre, top, width, height].forEach((m, k) => {
+      if (how === 'now') m.jump(goal[k])
+      else animate(m, goal[k], k ? quick : { ...spring, ...how })
+    })
+  }
+  const light = (i: number) => options().forEach((n, k) => n.toggleAttribute('data-over', k === i))
+
+  const first = useRef(true)
+  useLayoutEffect(() => {
+    now.current = index
+    if (touch.current?.held) return
+    place(index, first.current ? 'now' : {})
+    first.current = false
+    // The options are measured from the page, not from props.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [index])
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    let size = el.offsetWidth
+    const o = new ResizeObserver(() => {
+      if (el.offsetWidth === size) return
+      size = el.offsetWidth
+      if (!touch.current) place(now.current, 'now')
+    })
+    o.observe(el)
+    const t = touch
+    return () => {
+      o.disconnect()
+      window.clearTimeout(t.current?.hold)
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /** The option under the finger; along a bar the nearest one, so the finger may stray above or below. */
+  const under = (x: number, y: number) => {
+    const el = box.current!.getBoundingClientRect()
+    if (index < 0 && (y < el.top - 36 || y > el.bottom + 36)) return -1
+    let best = -1
+    let least = Infinity
+    options().forEach((n, i) => {
+      if ((n as HTMLButtonElement).disabled) return
+      const r = n.getBoundingClientRect()
+      const d = Math.abs(x - (r.left + r.right) / 2)
+      if (d < least) [best, least] = [i, d]
+    })
+    return best
+  }
+  const follow = (x: number) => {
+    const el = box.current!
+    const at = x - el.getBoundingClientRect().left - el.clientLeft
+    const all = options()
+    const edge = all.map((n) => n.offsetLeft + n.offsetWidth / 2)
+    const [min, max] = [Math.min(...edge), Math.max(...edge)]
+    return at < min ? min + rubber(at - min, 40) : at > max ? max + rubber(at - max, 40) : at
+  }
+  // The lens catches up with the finger once, then stays exactly under it.
+  const gap = useMotionValue(0)
+  const finger = useRef(0)
+  useEffect(
+    () =>
+      gap.on('change', (g) => {
+        if (touch.current?.held) centre.set(finger.current + g)
+      }),
+    [gap, centre],
+  )
+  const hold = () => {
+    const d = touch.current
+    if (!d || d.held) return
+    d.held = true
+    finger.current = follow(d.x)
+    if (index < 0) {
+      place(d.over, 'now')
+      animate(shown, 1, { duration: 0.12 })
+    }
+    centre.stop()
+    gap.jump(centre.get() - finger.current)
+    animate(gap, 0, quick)
+    animate(lift, 1, quick)
+    box.current?.toggleAttribute('data-lift', true)
+    light(d.over)
+  }
+  const drop = () => {
+    window.clearTimeout(touch.current?.hold)
+    touch.current = null
+    gap.stop()
+    animate(lift, 0, spring)
+    if (index < 0) animate(shown, 0, { duration: 0.2 })
+    box.current?.toggleAttribute('data-lift', false)
+  }
+
+  const Box = as
+  return (
+    <Box
+      ref={box as React.RefObject<HTMLDivElement>}
+      className={`glide ${className}`}
+      role={role}
+      aria-label={label}
+      style={style}
+      onPointerDown={(e: PointerEvent) => {
+        if (!e.isPrimary || e.button !== 0 || e.ctrlKey || e.metaKey) return
+        const over = under(e.clientX, e.clientY)
+        if (over < 0) return
+        meter.current = speedometer()
+        meter.current.add(e.clientX)
+        // Inside a page that scrolls, a short wait tells a press from the start of a scroll.
+        touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY, over, held: false, moved: false, hold: window.setTimeout(hold, as === 'nav' || index < 0 ? 0 : 110) }
+      }}
+      onPointerMove={(e: PointerEvent) => {
+        const d = touch.current
+        if (!d || e.pointerId !== d.id) return
+        if (!d.moved) {
+          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7) return
+          d.moved = true
+          box.current?.setPointerCapture(e.pointerId)
+        }
+        d.x = e.clientX
+        meter.current.add(e.clientX)
+        hold()
+        finger.current = follow(e.clientX)
+        centre.set(finger.current + gap.get())
+        const over = under(e.clientX, e.clientY)
+        if (over === d.over) return
+        d.over = over
+        light(over)
+        if (index < 0) animate(shown, over < 0 ? 0 : 1, { duration: 0.12 })
+        const n = options()[over]
+        if (!n) return
+        buzz(4)
+        animate(width, n.offsetWidth, quick)
+        animate(height, n.offsetHeight, quick)
+        animate(top, n.offsetTop, quick)
+      }}
+      onPointerUp={(e: PointerEvent) => {
+        const d = touch.current
+        if (!d || e.pointerId !== d.id) return
+        const n = options()[d.over]
+        drop()
+        if (!d.moved) {
+          // The click that follows chooses; the lens is already on its way there.
+          if (index >= 0) place(d.over, {})
+        } else {
+          swallow.current = performance.now() + 350
+          if (index >= 0) place(d.over, { velocity: meter.current.read() })
+          if (n && d.over !== index) n.click()
+        }
+        window.setTimeout(() => {
+          if (touch.current) return
+          light(-1)
+          // A choice that was not taken returns to the one in force.
+          if (index >= 0 && now.current !== d.over) place(now.current, {})
+        }, 260)
+      }}
+      onPointerCancel={() => {
+        if (!touch.current) return
+        drop()
+        light(-1)
+        place(index, {})
+      }}
+      onClickCapture={(e: MouseEvent) => {
+        if (!e.nativeEvent.isTrusted || performance.now() > swallow.current) return
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+      onDragStart={(e: React.DragEvent) => e.preventDefault()}
+      onContextMenu={(e: MouseEvent) => touch.current && e.preventDefault()}
+    >
+      <motion.span className="lens" aria-hidden style={{ x: left, y: top, width, height, scaleX, scaleY, opacity: shown }} />
+      {children}
+    </Box>
+  )
+}

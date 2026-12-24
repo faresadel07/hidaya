@@ -1,7 +1,7 @@
 import { EN, t } from '../lib/i18n'
-import { Bookmark, BookText, ChevronRight, Copy, Headphones, Image as ImageIcon, Minus, Play, Plus, SlidersHorizontal, UserPlus } from 'lucide-react'
+import { Bookmark, BookText, ChevronRight, Copy, Headphones, Image as ImageIcon, List, Minus, Pause, Play, Plus, Search, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { formatRef, MAX_AYAT } from '../../shared/ref'
 import { audio, player$ } from '../lib/audio'
@@ -10,10 +10,12 @@ import { num } from '../lib/format'
 import { pageFont, type Ink, type PageFont } from '../lib/glyphs'
 import { firstOnPage, isPage, juzOf, loadLayout, loadText, PAGES, pageOf, placeOf, SURAHS, surahName, surahTitle, type Line } from '../lib/quran'
 import { social } from '../lib/social'
-import { bookmarks, reading, settings, toggleBookmark } from '../lib/state'
+import { bookmarks, buzz, reading, settings, toggleBookmark } from '../lib/state'
 import { useSelect, useStore } from '../lib/store'
 import { Avatar } from '../ui/bits'
-import { useBack } from '../ui/nav'
+import { Glide } from '../ui/Glide'
+import { IndexSheet } from '../ui/IndexSheet'
+import { chrome, Front, isTab, trail, useBack } from '../ui/nav'
 import { byNeed, copyRef, give, useShareImage } from '../ui/give'
 import { useData, useMedia } from '../ui/hooks'
 import { ReaderSheet } from '../ui/ReaderSheet'
@@ -28,6 +30,8 @@ interface Selection {
   x: number
   top: number
   bottom: number
+  /** The finger is still choosing, so the menu waits. */
+  busy?: boolean
 }
 
 const Star = () => (
@@ -200,20 +204,27 @@ function Menu({ sel, change, close, onTafsir }: { sel: Selection; change: (s: Se
           <span className="name">{friends.length ? t('دعوة') : t('ادعُ صاحبا')}</span>
         </Link>
       </div>
-      <div className="acts">
-        <button onClick={() => { player$.play(sel.from, sel.to > sel.from ? sel.to : a.surah.first + a.surah.ayat - 1); close() }}><Headphones size={21} />{t('استماع')}</button>
-        <button onClick={onTafsir}><BookText size={21} />{t('تفسير')}</button>
-        <button onClick={() => toggleBookmark(sel.from)} aria-pressed={saved}><Bookmark size={21} fill={saved ? 'currentColor' : 'none'} />{saved ? t('محفوظة') : t('حفظ')}</button>
-        <button onClick={() => void image.run(ref)} disabled={image.busy}><ImageIcon size={21} />{t('صورة')}</button>
-        <button onClick={() => { void copyRef(ref); close() }}><Copy size={20} />{t('نسخ')}</button>
-      </div>
+      <Glide className="acts" index={-1} role="group" label={t('خيارات')}>
+        <button data-g onClick={() => { player$.play(sel.from, sel.to > sel.from ? sel.to : a.surah.first + a.surah.ayat - 1); close() }}><Headphones size={21} />{t('استماع')}</button>
+        <button data-g onClick={onTafsir}><BookText size={21} />{t('تفسير')}</button>
+        <button data-g onClick={() => toggleBookmark(sel.from)} aria-pressed={saved}><Bookmark size={21} fill={saved ? 'currentColor' : 'none'} />{saved ? t('محفوظة') : t('حفظ')}</button>
+        <button data-g onClick={() => void image.run(ref)} disabled={image.busy}><ImageIcon size={21} />{t('صورة')}</button>
+        <button data-g onClick={() => { void copyRef(ref); close() }}><Copy size={20} />{t('نسخ')}</button>
+      </Glide>
     </motion.div>
   )
 }
 
 function Book({ page }: { page: number }) {
   const navigate = useNavigate()
-  const back = useBack('/mushaf')
+  const back = useBack('/')
+  // Opened from a friend or a search elsewhere, the page offers the way back; opened from its tab it does not need one.
+  const [guest] = useState(() => {
+    const from = trail.list.at(-1)?.pathname
+    return trail.list.length > 0 && !!from && !isTab(from)
+  })
+  const front = useContext(Front)
+  const bars = useStore(chrome)
   const [query] = useSearchParams()
   const s = useStore(settings)
   const nightly = useMedia('(prefers-color-scheme: dark)')
@@ -223,7 +234,7 @@ function Book({ page }: { page: number }) {
   const layout = useData('layout', loadLayout)
   const text = useData('text', loadText).data
   const playing = useSelect(audio, (a) => a.id)
-  const idle = playing === null
+  const sounding = useSelect(audio, (a) => a.playing || a.loading)
   useMood(null, 0, true)
 
   const per = two ? 2 : 1
@@ -234,7 +245,7 @@ function Book({ page }: { page: number }) {
   const atRef = useRef(target)
   const [sel, setSel] = useState<Selection | null>(null)
   const [tafsir, setTafsir] = useState<[number, number] | null>(null)
-  const [options, setOptions] = useState(false)
+  const [sheet, setSheet] = useState<'options' | 'index' | 'search' | null>(null)
 
   // A linked ayah glows for a moment so the eye finds it.
   const linked = Number(query.get('ayah')) || 0
@@ -245,6 +256,40 @@ function Book({ page }: { page: number }) {
     const t = window.setTimeout(() => setFaded(linked), 3200)
     return () => window.clearTimeout(t)
   }, [linked])
+
+  // The bars over the page wear the colour of its paper.
+  useEffect(() => {
+    if (!front) return
+    document.documentElement.dataset.paper = ink
+    return () => {
+      delete document.documentElement.dataset.paper
+    }
+  }, [ink, front])
+
+  // Reading takes the whole screen: the bars leave, and every line glides to its new place.
+  const before = useRef<Map<Element, DOMRect> | null>(null)
+  const parts = () => [...(roll.current?.querySelectorAll('.spread:not([inert]) :is(.line, .folio)') ?? [])]
+  const showBars = useCallback((on: boolean) => {
+    if (chrome.get() === on) return
+    before.current = new Map(parts().map((n) => [n, n.getBoundingClientRect()]))
+    setSel(null)
+    chrome.set(on)
+  }, [])
+  useLayoutEffect(() => {
+    const was = before.current
+    before.current = null
+    if (!was || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    for (const n of parts()) {
+      const a = was.get(n)
+      for (const old of n.getAnimations()) old.cancel()
+      const b = n.getBoundingClientRect()
+      if (!a || !b.width) continue
+      const dx = a.left + a.width / 2 - b.left - b.width / 2
+      const dy = a.top + a.height / 2 - b.top - b.height / 2
+      n.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${a.width / b.width})` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.32,.72,0,1)' })
+    }
+  }, [bars])
+  useEffect(() => () => chrome.set(true), [])
 
   const go = useCallback((to: number) => navigate(`/mushaf/${Math.min(PAGES, Math.max(1, to))}`, { replace: true }), [navigate])
 
@@ -264,15 +309,22 @@ function Book({ page }: { page: number }) {
     o.observe(el)
     return () => o.disconnect()
   }, [per, layout.data])
+  // A far page has to be in place before the scroll goes to it, or the snapping pulls it to a neighbour.
+  const jumping = useRef<ScrollBehavior | null>(null)
   useEffect(() => {
-    const el = roll.current
-    if (target === atRef.current || !el) return
+    if (target === atRef.current || !roll.current) return
     const near = Math.abs(target - atRef.current) === 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     atRef.current = target
+    jumping.current = near ? 'smooth' : 'instant'
     setAt(target)
     setSel(null)
-    el.scrollTo({ left: -target * el.clientWidth, behavior: near ? 'smooth' : 'instant' })
   }, [target, per])
+  useLayoutEffect(() => {
+    const el = roll.current
+    const behavior = jumping.current
+    jumping.current = null
+    if (behavior && el) el.scrollTo({ left: -at * el.clientWidth, behavior })
+  }, [at])
 
   const settle = useRef(0)
   const onScroll = () => {
@@ -283,9 +335,12 @@ function Book({ page }: { page: number }) {
     if (i !== at) setAt(i)
     window.clearTimeout(settle.current)
     settle.current = window.setTimeout(() => {
+      jumping.current = null
       if (i === atRef.current) return
       atRef.current = i
       go(i * per + 1)
+      // Turning a page by hand means reading has begun.
+      if (window.matchMedia('(hover: none)').matches) showBars(false)
     }, 110)
   }
   useEffect(() => () => window.clearTimeout(settle.current), [])
@@ -306,23 +361,101 @@ function Book({ page }: { page: number }) {
     if (spreadOf(was) === atRef.current && spreadOf(playing) !== atRef.current) go(pageOf(playing))
   }, [playing, per, go])
 
-  const select = (node: HTMLElement) => {
-    const id = Number(node.dataset.a)
+  /** Where the marked ayat lie on the page, so the menu stays clear of all of them. */
+  const mark = (from: number, to: number, node: HTMLElement, busy = false) => {
     const area = roll.current?.parentElement?.getBoundingClientRect()
-    if (!id || !area) return
-    // Tapping the selected ayah again clears it.
-    if (sel && sel.from === id && sel.to === id) return setSel(null)
-    // The menu stays clear of the whole ayah, not only of the line that was touched.
-    const all = [...(node.closest('.leaf') ?? node).querySelectorAll(`[data-a="${id}"]`)].map((n) => n.getBoundingClientRect())
+    if (!area) return
+    const all = [...(node.closest('.leaf') ?? node).querySelectorAll<HTMLElement>('[data-a]')].filter((n) => Number(n.dataset.a) >= from && Number(n.dataset.a) <= to).map((n) => n.getBoundingClientRect())
     const r = node.getBoundingClientRect()
     setSel({
-      from: id,
-      to: id,
+      from,
+      to,
+      busy,
       x: r.left - area.left + r.width / 2,
       top: Math.min(...all.map((b) => b.top)) - area.top,
       bottom: Math.max(...all.map((b) => b.bottom)) - area.top,
     })
   }
+  const select = (node: HTMLElement) => {
+    const id = Number(node.dataset.a)
+    if (!id) return
+    // Tapping the selected ayah again clears it.
+    if (sel && sel.from === id && sel.to === id) return setSel(null)
+    mark(id, id, node)
+  }
+
+  // Hold an ayah, then slide: every ayah the finger passes joins the selection.
+  const marking = useRef(mark)
+  useEffect(() => {
+    marking.current = mark
+  })
+  const swallow = useRef(0)
+  const ready = !!layout.data
+  useEffect(() => {
+    const el = roll.current
+    if (!el || !ready) return
+    let timer = 0
+    let start: { x: number; y: number; id: number; node: HTMLElement } | null = null
+    let range: [number, number] | null = null
+    let last: HTMLElement | null = null
+    const down = (e: TouchEvent) => {
+      window.clearTimeout(timer)
+      range = start = null
+      const node = (e.target as Element).closest<HTMLElement>('[data-a]')
+      if (!node || e.touches.length > 1) return
+      start = { x: e.touches[0].clientX, y: e.touches[0].clientY, id: Number(node.dataset.a), node }
+      timer = window.setTimeout(() => {
+        if (!start) return
+        range = [start.id, start.id]
+        last = start.node
+        buzz(12)
+        marking.current(start.id, start.id, start.node, true)
+      }, 320)
+    }
+    const move = (e: TouchEvent) => {
+      const at = e.touches[0]
+      if (!start) return
+      if (!range) {
+        if (Math.hypot(at.clientX - start.x, at.clientY - start.y) > 8) {
+          window.clearTimeout(timer)
+          start = null
+        }
+        return
+      }
+      if (e.cancelable) e.preventDefault()
+      const node = document.elementFromPoint(at.clientX, at.clientY)?.closest<HTMLElement>('[data-a]')
+      if (!node || !el.contains(node)) return
+      // One message holds ayat of one surah, up to its limit.
+      const { surah } = placeOf(start.id)
+      const id = Math.min(surah.first + surah.ayat - 1, Math.max(surah.first, Number(node.dataset.a)))
+      const to: [number, number] = id < start.id ? [Math.max(id, start.id - MAX_AYAT + 1), start.id] : [start.id, Math.min(id, start.id + MAX_AYAT - 1)]
+      if (to[0] === range[0] && to[1] === range[1]) return
+      range = to
+      last = node
+      buzz(4)
+      marking.current(to[0], to[1], node, true)
+    }
+    const up = () => {
+      window.clearTimeout(timer)
+      if (range && last) {
+        swallow.current = performance.now() + 400
+        marking.current(range[0], range[1], last)
+      }
+      start = range = null
+    }
+    el.addEventListener('touchstart', down, { passive: true })
+    el.addEventListener('touchmove', move, { passive: false })
+    el.addEventListener('touchend', up)
+    el.addEventListener('touchcancel', up)
+    return () => {
+      window.clearTimeout(timer)
+      el.removeEventListener('touchstart', down)
+      el.removeEventListener('touchmove', move)
+      el.removeEventListener('touchend', up)
+      el.removeEventListener('touchcancel', up)
+    }
+  }, [ready])
+
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || document.querySelector('.sheet')) return
@@ -340,9 +473,8 @@ function Book({ page }: { page: number }) {
   const [from, to] = sel ? [sel.from, sel.to] : glow ? [glow, glow] : [0, 0]
 
   return (
-    <div className={`reader paper ${ink}`}>
-      <button className="ctl" style={{ top: 'calc(var(--top) + 6px)', insetInlineStart: 8 }} onClick={back} aria-label={t('رجوع إلى الفهرس')}><ChevronRight size={25} /></button>
-      <button className="ctl" style={{ top: 'calc(var(--top) + 6px)', insetInlineEnd: 8 }} onClick={() => setOptions(true)} aria-label={t('خيارات القراءة')}><SlidersHorizontal size={21} /></button>
+    <div className={`reader paper ${ink}`} data-bars={bars || undefined} data-guest={guest || undefined}>
+      {guest && <button className="ctl" onClick={back} aria-label={t('رجوع')}><ChevronRight size={25} /></button>}
       {layout.error ? (
         <div className="empty" style={{ margin: 'auto', color: 'inherit' }}>
           <p>{t('تعذّر فتح المصحف. تحقق من الاتصال.')}</p>
@@ -355,10 +487,13 @@ function Book({ page }: { page: number }) {
           dir="rtl"
           tabIndex={-1}
           onScroll={onScroll}
+          onContextMenu={(e) => e.preventDefault()}
           onClick={(e) => {
+            if (performance.now() < swallow.current) return
             const node = (e.target as HTMLElement).closest<HTMLElement>('[data-a]')
             if (node) select(node)
-            else setSel(null)
+            else if (sel) setSel(null)
+            else showBars(!bars)
           }}
           onKeyDown={(e) => {
             const node = e.target as HTMLElement
@@ -380,22 +515,37 @@ function Book({ page }: { page: number }) {
           </div>
         </div>
       )}
-      {idle && (
-        <button className="ctl" style={{ bottom: 'calc(max(var(--bottom), 10px) + 2px)', insetInlineStart: 8 }} onClick={() => player$.play(firstOnPage(page), 6236)} aria-label={t('استمع من أول الصفحة')}><Play size={20} fill="currentColor" /></button>
-      )}
+      <AnimatePresence initial={false}>
+        {bars && (
+          <motion.div key="tools" className="deck" initial={{ y: 190 }} animate={{ y: 0 }} exit={{ y: 190 }} transition={{ type: 'spring', bounce: 0, duration: 0.42 }}>
+            <Glide className="glass tools-bar" index={-1} role="toolbar" label={t('أدوات القراءة')}>
+              <button data-g onClick={() => setSheet('index')}><List size={19} />{t('الفهرس')}</button>
+              <button data-g onClick={() => (playing === null ? player$.play(firstOnPage(page), 6236) : player$.toggle())}>
+                {sounding ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+                {sounding ? t('إيقاف') : t('استماع')}
+              </button>
+              <button data-g onClick={() => setSheet('search')}><Search size={18} />{t('بحث')}</button>
+              <button data-g onClick={() => setSheet('options')}><SlidersHorizontal size={18} />{t('خيارات')}</button>
+            </Glide>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {!bars && <button className="reveal" onClick={() => showBars(true)} aria-label={t('إظهار الأدوات')} />}
       <AnimatePresence>
-        {sel && !tafsir && (
+        {sel && !sel.busy && !tafsir && (
           <Menu key="menu" sel={sel} change={setSel} close={() => setSel(null)} onTafsir={() => setTafsir([sel.from, sel.to])} />
         )}
       </AnimatePresence>
       <TafsirSheet range={tafsir} onClose={() => setTafsir(null)} />
-      <ReaderSheet open={options} onClose={() => setOptions(false)} page={page} onPage={(p) => { setOptions(false); go(p) }} />
+      <ReaderSheet open={sheet === 'options'} onClose={() => setSheet(null)} page={page} onPage={(p) => { setSheet(null); go(p) }} />
+      <IndexSheet open={sheet === 'index' || sheet === 'search'} search={sheet === 'search'} onClose={() => setSheet(null)} page={page} />
     </div>
   )
 }
 
 export default function Reader() {
-  const raw = useParams().page ?? ''
-  const page = /^\d{1,3}$/.test(raw) ? Number(raw) : 0
+  const raw = useParams().page
+  // The tab opens the page itself, where reading stopped.
+  const page = raw === undefined ? reading.get().page : /^\d{1,3}$/.test(raw) ? Number(raw) : 0
   return isPage(page) ? <Book page={page} /> : <Navigate to="/mushaf" replace />
 }

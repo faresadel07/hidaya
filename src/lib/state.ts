@@ -29,6 +29,8 @@ export interface Settings extends PrayerOptions {
   /** Dims the app below the least brightness of the phone, 0 to 1. */
   dim: number
   lang: Lang
+  /** The sky on the first screen has been moved once, so its hint can go. */
+  skyTried: boolean
 }
 const isPlace = (v: unknown): v is Place =>
   isRecord(v) && typeof v.name === 'string' && typeof v.country === 'string' && Number.isFinite(v.lat) && Number.isFinite(v.lng) && isTimeZone(v.tz)
@@ -54,6 +56,7 @@ export const settings = createSaved<Settings>(
     warmth: 0.45,
     dim: 0,
     lang: 'ar',
+    skyTried: false,
   },
   (v): v is Settings =>
     isRecord(v) &&
@@ -72,6 +75,7 @@ export const settings = createSaved<Settings>(
     typeof v.livingSky === 'boolean' &&
     MODES.includes(v.mode) &&
     typeof v.comfortAtNight === 'boolean' &&
+    typeof v.skyTried === 'boolean' &&
     isShare(v.warmth) &&
     isShare(v.dim) &&
     (v.lang === 'ar' || v.lang === 'en'),
@@ -146,7 +150,9 @@ export const doneCount = (p: DayProgress, day: string, set: string, id: string) 
 export const setCount = (day: string, set: string, id: string, n: number) =>
   progress.set((p) => ({ day, counts: { ...(p.day === day ? p.counts : {}), [`${set}/${id}`]: n } }))
 
+export const STONES = ['amber', 'olive', 'turquoise', 'agate'] as const
 export interface TasbihState {
+  stone: (typeof STONES)[number]
   phrase: number
   target: number
   count: number
@@ -154,8 +160,8 @@ export interface TasbihState {
 }
 export const tasbih = createSaved<TasbihState>(
   'tasbih',
-  { phrase: 0, target: 33, count: 0, total: 0 },
-  (v): v is TasbihState => isRecord(v) && [v.phrase, v.target, v.count, v.total].every((n) => Number.isInteger(n) && (n as number) >= 0),
+  { stone: 'amber', phrase: 0, target: 33, count: 0, total: 0 },
+  (v): v is TasbihState => isRecord(v) && (STONES as readonly unknown[]).includes(v.stone) && [v.phrase, v.target, v.count, v.total].every((n) => Number.isInteger(n) && (n as number) >= 0),
 )
 
 /** The first version filled storage with cached pages and timings. They are no longer read. */

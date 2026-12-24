@@ -7,17 +7,18 @@ import { isPage, PAGES } from '../lib/quran'
 import { change, settings, type Paper } from '../lib/state'
 import { useStore } from '../lib/store'
 import { Toggle } from './bits'
+import { Glide } from './Glide'
 import { Sheet } from './Sheet'
 
 const PAPERS: [Paper, string][] = [['auto', t('تلقائي')], ['light', t('أبيض')], ['sepia', t('ورقي')], ['dark', t('ليلي')]]
 export function PaperPicker() {
   const { paper } = useStore(settings)
   return (
-    <div role="radiogroup" aria-label={t('لون الصفحة')} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+    <Glide className="segmented" role="radiogroup" label={t('لون الصفحة')} index={PAPERS.findIndex(([id]) => id === paper)}>
       {PAPERS.map(([id, name]) => (
-        <button key={id} className="chip" role="radio" aria-checked={paper === id} onClick={() => change({ paper: id })}>{name}</button>
+        <button key={id} data-g role="radio" aria-checked={paper === id} onClick={() => change({ paper: id })}>{name}</button>
       ))}
-    </div>
+    </Glide>
   )
 }
 export function ReciterList() {

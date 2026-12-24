@@ -1,10 +1,10 @@
 import { t } from '../lib/i18n'
 import { BookOpen, Sun, Users } from 'lucide-react'
-import { motion } from 'motion/react'
 import { Link } from 'react-router-dom'
 import { num } from '../lib/format'
 import { social } from '../lib/social'
 import { useStore } from '../lib/store'
+import { Glide } from './Glide'
 import { Beads } from './icons'
 
 const TABS = [
@@ -14,15 +14,25 @@ const TABS = [
   { to: '/friends', label: t('الصحبة'), Icon: Users },
 ] as const
 
-export function TabBar({ path }: { path: string }) {
+/** `onAgain`: pressing the tab already open brings its screen back to the top, or its bars back. */
+export function TabBar({ path, onAgain }: { path: string; onAgain: () => void }) {
   const unread = useStore(social).state?.friends.reduce((n, f) => n + f.unread, 0) ?? 0
   return (
-    <nav className="tabs glass" aria-label={t('الأقسام')}>
+    <Glide as="nav" className="tabs glass" label={t('الأقسام')} index={TABS.findIndex((x) => x.to === path)}>
       {TABS.map(({ to, label, Icon }) => {
         const on = path === to
         return (
-          <Link key={to} to={to} aria-current={on ? 'page' : undefined}>
-            {on && <motion.span layoutId="lozenge" className="lozenge" transition={{ type: 'spring', bounce: 0.2, duration: 0.45 }} />}
+          <Link
+            key={to}
+            to={to}
+            data-g
+            aria-current={on ? 'page' : undefined}
+            onClick={(e) => {
+              if (!on || e.metaKey || e.ctrlKey) return
+              e.preventDefault()
+              onAgain()
+            }}
+          >
             <Icon size={23} strokeWidth={on ? 2.3 : 2} />
             <span className="label">{label}</span>
             {to === '/friends' && unread > 0 && (
@@ -34,6 +44,6 @@ export function TabBar({ path }: { path: string }) {
           </Link>
         )
       })}
-    </nav>
+    </Glide>
   )
 }

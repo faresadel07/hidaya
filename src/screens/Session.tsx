@@ -125,6 +125,7 @@ function Player({ set }: { set: DhikrSet }) {
             animate="on"
             exit="out"
             transition={{ type: 'spring', bounce: 0, duration: 0.42 }}
+            data-sideways
             drag="x"
             dragDirectionLock
             dragSnapToOrigin

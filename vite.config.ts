@@ -18,7 +18,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       workbox: {
         importScripts: ['push-sw.js'],
-        globPatterns: ['**/*.{js,css,html,svg,png}', 'fonts/*.woff2', 'data/{layout,quran,adhkar,hadith}.json', 'assets/*arabic*.woff2'],
+        globPatterns: ['**/*.{js,css,html,svg,png,bin}', 'fonts/*.woff2', 'data/{layout,quran,adhkar,hadith}.json', 'assets/*arabic*.woff2'],
         globIgnores: ['push-sw.js'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: '/index.html',

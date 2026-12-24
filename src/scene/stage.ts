@@ -78,6 +78,7 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'low-power' })
   renderer.toneMapping = NoToneMapping
   renderer.autoClear = false
+  renderer.debug.checkShaderErrors = import.meta.env.DEV
   renderer.info.autoReset = true
 
   const grain = grainTexture()
@@ -309,6 +310,11 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
     if (e.pointerType === 'mouse') flow.toLean = (e.clientX / window.innerWidth - 0.5) * 2
   }
 
+  // The reflection needs its own versions of the shaders. All are built in the background, so the page never waits.
+  renderer.setRenderTarget(mirror)
+  const reflected = renderer.compileAsync(scene, below)
+  renderer.setRenderTarget(null)
+  await reflected
   await renderer.compileAsync(scene, camera)
   if (canvas.isConnected === false) over = true
   const observer = new ResizeObserver(nudge)

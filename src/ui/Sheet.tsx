@@ -1,10 +1,28 @@
 import { t } from '../lib/i18n'
 import { X } from 'lucide-react'
-import { AnimatePresence, motion, useDragControls } from 'motion/react'
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { animate, AnimatePresence, motion, useMotionValue, useMotionValueEvent, usePresence, useReducedMotion, useTransform } from 'motion/react'
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { project, rubber, speedometer } from './physics'
+import { pushed } from './pushed'
 
 const open: symbol[] = []
+
+interface Watcher {
+  onclose: (() => void) | null
+  destroy(): void
+}
+function watchClose(fn: () => void): Watcher | null {
+  const Kind = (window as { CloseWatcher?: new () => Watcher }).CloseWatcher
+  if (!Kind) return null
+  try {
+    const w = new Kind()
+    w.onclose = fn
+    return w
+  } catch {
+    return null
+  }
+}
 
 /** Focus stays inside, Escape closes only the topmost sheet, and focus returns where it was. */
 function useModal(onClose: () => void) {
@@ -17,11 +35,13 @@ function useModal(onClose: () => void) {
     const me = Symbol()
     open.push(me)
     const before = document.activeElement as HTMLElement | null
-    ref.current?.focus({ preventScroll: true })
+    // Something inside may have taken the focus already, such as a search field.
+    if (!ref.current?.contains(before)) ref.current?.focus({ preventScroll: true })
     const onKey = (e: KeyboardEvent) => {
       if (open.at(-1) !== me) return
       if (e.key === 'Escape') {
         e.stopPropagation()
+        e.preventDefault()
         close.current()
       }
       if (e.key !== 'Tab' || !ref.current) return
@@ -37,58 +57,152 @@ function useModal(onClose: () => void) {
       }
     }
     document.addEventListener('keydown', onKey, true)
+    // On Android the back gesture closes the sheet instead of leaving the screen.
+    const watcher = watchClose(() => close.current())
     return () => {
       open.splice(open.indexOf(me), 1)
       document.removeEventListener('keydown', onKey, true)
+      watcher?.destroy()
       if (before?.isConnected) before.focus({ preventScroll: true })
     }
   }, [])
   return ref
 }
 
-function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const drag = useDragControls()
+interface Shown {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  /** Fills the screen and pushes the app back, for lists to walk through. */
+  tall?: boolean
+}
+const RISE = { type: 'spring', bounce: 0, duration: 0.46 } as const
+
+/** Follows the finger from its header, and from its content once that is scrolled to the top. */
+function Panel({ title, onClose, children, tall = false }: Shown) {
   const ref = useModal(onClose)
+  const body = useRef<HTMLDivElement>(null)
   const id = useId()
+  const [present, remove] = usePresence()
+  const calm = useReducedMotion()
+  const y = useMotionValue(window.innerHeight)
+  const height = useRef(window.innerHeight)
+  const open = (v: number) => 1 - Math.min(1, Math.max(0, v / height.current))
+  const opacity = useTransform(y, open)
+  const grab = useRef<{ from: number; at: number; speed: ReturnType<typeof speedometer> } | null>(null)
+
+  useMotionValueEvent(y, 'change', (v) => {
+    if (tall) pushed.set(calm ? 0 : open(v))
+  })
+  useLayoutEffect(() => {
+    height.current = (ref.current?.offsetHeight ?? window.innerHeight) + 16
+    if (present) {
+      if (y.get() > height.current) y.jump(height.current)
+      animate(y, 0, calm ? { duration: 0 } : RISE)
+      return
+    }
+    const speed = y.getVelocity()
+    const run = animate(y, height.current, { ...RISE, duration: calm ? 0 : 0.36, velocity: Math.max(0, speed) })
+    void run.then(() => remove?.())
+    return () => run.stop()
+    // Runs when the sheet arrives and when it leaves.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [present])
+  useEffect(
+    () => () => {
+      if (tall) pushed.set(0)
+    },
+    [tall],
+  )
+
+  const take = (at: number) => {
+    y.stop()
+    grab.current = { from: y.get(), at, speed: speedometer() }
+  }
+  const pull = (at: number) => {
+    const g = grab.current
+    if (!g) return
+    g.speed.add(at)
+    const to = g.from + at - g.at
+    y.set(to < 0 ? rubber(to, 120) : to)
+  }
+  const drop = () => {
+    const g = grab.current
+    if (!g) return
+    grab.current = null
+    const speed = g.speed.read()
+    // Follow the throw: close when it would land past a third of the sheet.
+    if (y.get() + project(speed, 0.995) > height.current / 3 && speed > -80) onClose()
+    else animate(y, 0, { ...RISE, bounce: 0.14, velocity: speed })
+  }
+  const pulls = useRef({ take, pull, drop })
+  useEffect(() => {
+    pulls.current = { take, pull, drop }
+  })
+  useEffect(() => {
+    const el = body.current
+    if (!el) return
+    let start: { x: number; y: number; mine: boolean | null } | null = null
+    const down = (e: TouchEvent) => {
+      const at = e.touches[0]
+      start = e.touches.length > 1 || (e.target as Element).closest('input[type=range], .glide, .scroller') ? null : { x: at.clientX, y: at.clientY, mine: null }
+    }
+    const move = (e: TouchEvent) => {
+      if (!start || start.mine === false) return
+      const at = e.touches[0]
+      const [dx, dy] = [at.clientX - start.x, at.clientY - start.y]
+      if (start.mine === null) {
+        if (Math.hypot(dx, dy) < 4) return
+        start.mine = el.scrollTop <= 0 && dy > Math.abs(dx) && e.cancelable
+        if (!start.mine) return
+        pulls.current.take(at.clientY)
+      }
+      e.preventDefault()
+      pulls.current.pull(at.clientY)
+    }
+    const up = () => {
+      if (start?.mine) pulls.current.drop()
+      start = null
+    }
+    el.addEventListener('touchstart', down, { passive: true })
+    el.addEventListener('touchmove', move, { passive: false })
+    el.addEventListener('touchend', up)
+    el.addEventListener('touchcancel', up)
+    return () => {
+      el.removeEventListener('touchstart', down)
+      el.removeEventListener('touchmove', move)
+      el.removeEventListener('touchend', up)
+      el.removeEventListener('touchcancel', up)
+    }
+  }, [])
+
   return (
     <>
-      <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} onClick={onClose} />
-      <motion.div
-        ref={ref}
-        className="sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={id}
-        tabIndex={-1}
-        initial={{ y: '105%' }}
-        animate={{ y: 0 }}
-        exit={{ y: '105%' }}
-        transition={{ type: 'spring', bounce: 0.12, duration: 0.48 }}
-        drag="y"
-        dragListener={false}
-        dragControls={drag}
-        dragConstraints={{ top: 0, bottom: 0 }}
-        dragElastic={{ top: 0.04, bottom: 1 }}
-        onDragEnd={(_, info) => {
-          // Follow the throw: close when it would land past a third of the sheet.
-          const landing = info.offset.y + info.velocity.y * 0.25
-          if (landing > (ref.current?.offsetHeight ?? 400) / 3) onClose()
-        }}
-      >
-        <header onPointerDown={(e) => drag.start(e)}>
+      <motion.div className="scrim" style={{ opacity, pointerEvents: present ? 'auto' : 'none' }} onClick={onClose} />
+      <motion.div ref={ref} className={tall ? 'sheet tall' : 'sheet'} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} style={{ y }}>
+        <header
+          onPointerDown={(e) => {
+            if (!e.isPrimary || (e.target as Element).closest('button')) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            take(e.clientY)
+          }}
+          onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && pull(e.clientY)}
+          onPointerUp={drop}
+          onPointerCancel={drop}
+        >
           <div>
             <h2 id={id}>{title}</h2>
-            <button className="close" onClick={onClose} onPointerDown={(e) => e.stopPropagation()} aria-label={t('إغلاق')}>
+            <button className="close" onClick={onClose} aria-label={t('إغلاق')}>
               <X size={18} strokeWidth={2.4} />
             </button>
           </div>
         </header>
-        <div className="body">{children}</div>
+        <div className="body" ref={body}>{children}</div>
       </motion.div>
     </>
   )
 }
 
-export function Sheet({ open: shown, ...rest }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ open: shown, ...rest }: Shown & { open: boolean }) {
   return createPortal(<AnimatePresence>{shown && <Panel key="sheet" {...rest} />}</AnimatePresence>, document.getElementById('root')!)
 }

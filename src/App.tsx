@@ -1,67 +1,88 @@
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useTransform } from 'motion/react'
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, type ComponentType } from 'react'
 import { Route, Routes, useLocation, useNavigate, useNavigationType, type Location } from 'react-router-dom'
-import { DIR } from './lib/i18n'
+import { loadLayout, loadText } from './lib/quran'
 import { keepFresh } from './lib/social'
+import { useStore } from './lib/store'
 import { GiftSheet, Spark } from './ui/GiftSheet'
 import { Island } from './ui/Island'
 import { SkyView } from './ui/SkyView'
-import { TAB_PATHS } from './ui/nav'
+import { Layers } from './ui/Layers'
+import { chrome, Front, isTab, screenOf } from './ui/nav'
+import { pushed } from './ui/pushed'
+import { useWalk } from './ui/walk'
 import { TabBar } from './ui/TabBar'
 import { Look } from './ui/Look'
 import { stageView } from './ui/mood'
 import Today from './screens/Today'
 
-const Mushaf = lazy(() => import('./screens/Mushaf'))
-const Reader = lazy(() => import('./screens/Reader'))
-const Adhkar = lazy(() => import('./screens/Adhkar'))
-const Session = lazy(() => import('./screens/Session'))
-const Friends = lazy(() => import('./screens/Friends'))
-const Thread = lazy(() => import('./screens/Thread'))
-const Join = lazy(() => import('./screens/Join'))
-const Prayer = lazy(() => import('./screens/Prayer'))
-const Qibla = lazy(() => import('./screens/Qibla'))
-const Tasbih = lazy(() => import('./screens/Tasbih'))
-const Calendar = lazy(() => import('./screens/Calendar'))
-const HadithList = lazy(() => import('./screens/Hadith'))
-const Saved = lazy(() => import('./screens/Saved'))
-const Settings = lazy(() => import('./screens/Settings'))
-const Install = lazy(() => import('./screens/Install'))
-const About = lazy(() => import('./screens/About'))
-const Lost = lazy(() => import('./screens/Lost'))
+/** Screens load on demand, and all of them ahead of need once the first one has settled. */
+const waiting: (() => Promise<unknown>)[] = []
+function later(load: () => Promise<{ default: ComponentType }>) {
+  waiting.push(load)
+  return lazy(load)
+}
+const Reader = later(() => import('./screens/Reader'))
+const Adhkar = later(() => import('./screens/Adhkar'))
+const Session = later(() => import('./screens/Session'))
+const Friends = later(() => import('./screens/Friends'))
+const Thread = later(() => import('./screens/Thread'))
+const Join = later(() => import('./screens/Join'))
+const Prayer = later(() => import('./screens/Prayer'))
+const Qibla = later(() => import('./screens/Qibla'))
+const Tasbih = later(() => import('./screens/Tasbih'))
+const Calendar = later(() => import('./screens/Calendar'))
+const HadithList = later(() => import('./screens/Hadith'))
+const Saved = later(() => import('./screens/Saved'))
+const Settings = later(() => import('./screens/Settings'))
+const Install = later(() => import('./screens/Install'))
+const About = later(() => import('./screens/About'))
+const Lost = later(() => import('./screens/Lost'))
 
-/** Pages of one reader share a screen, so turning a page never remounts it. */
-const screenOf = (path: string) => (/^\/mushaf\/./.test(path) ? '/mushaf/page' : path)
-const depth = (path: string) => (TAB_PATHS.includes(path) ? 0 : path.split('/').filter(Boolean).length)
 const offsets = new Map<string, number>()
 
-/** A leaving screen keeps the location it was opened with, because its props no longer change. */
 function Screen({ path, location }: { path: string; location: Location }) {
   const ref = useRef<HTMLDivElement>(null)
+  const edge = useRef<HTMLDivElement>(null)
+  const front = useContext(Front)
   const type = useNavigationType()
+  // Coming back, and a screen that shows from underneath, find their place again.
   useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    if (type === 'POP' || TAB_PATHS.includes(path)) el.scrollTop = offsets.get(path) ?? 0
-    el.focus({ preventScroll: true })
-    // The scene behind moves with the page on the screens that open on it.
-    const travel = () => stageView.set((s) => ({ ...s, scroll: TAB_PATHS.includes(path) ? Math.min(1, el.scrollTop / 420) : 0 }))
-    travel()
-    const keep = () => {
-      offsets.set(path, el.scrollTop)
-      travel()
-    }
-    el.addEventListener('scroll', keep, { passive: true })
-    return () => el.removeEventListener('scroll', keep)
+    if (ref.current && (type === 'POP' || !front || isTab(path))) ref.current.scrollTop = offsets.get(path) ?? 0
     // Only on entering the screen.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || !front) return
+    el.focus({ preventScroll: true })
+    const settle = () => {
+      const y = el.scrollTop
+      // The scene behind moves with the page on the screens that open on it.
+      stageView.set((s) => ({ ...s, scroll: isTab(path) ? Math.min(1, y / 420) : 0 }))
+      // The large title gives way to a small one at the top.
+      const title = el.querySelector<HTMLElement>('h1.title')
+      const past = !!title && y > title.offsetTop + title.offsetHeight - 58
+      if (edge.current && past !== edge.current.hasAttribute('data-on')) {
+        edge.current.toggleAttribute('data-on', past)
+        if (title) edge.current.firstElementChild!.textContent = title.textContent
+      }
+    }
+    settle()
+    const keep = () => {
+      offsets.set(path, el.scrollTop)
+      settle()
+    }
+    el.addEventListener('scroll', keep, { passive: true })
+    return () => el.removeEventListener('scroll', keep)
+  }, [front, path])
   return (
     <main className="screen" ref={ref} tabIndex={-1}>
+      <div className="edge" ref={edge} aria-hidden><b /></div>
       <Suspense fallback={null}>
         <Routes location={location}>
           <Route path="/" element={<Today />} />
-          <Route path="/mushaf" element={<Mushaf />} />
+          <Route path="/mushaf" element={<Reader />} />
           <Route path="/mushaf/:page" element={<Reader />} />
           <Route path="/adhkar" element={<Adhkar />} />
           <Route path="/adhkar/:set" element={<Session />} />
@@ -88,13 +109,22 @@ function Screen({ path, location }: { path: string; location: Location }) {
 export default function App() {
   const location = useLocation()
   const navigate = useNavigate()
-  const calm = useReducedMotion()
-  const path = screenOf(location.pathname)
-  const [{ at, direction }, setMove] = useState({ at: path, direction: 0 })
-  if (at !== path) setMove({ at: path, direction: Math.sign(depth(path) - depth(at)) })
+  const [state, setState] = useWalk(location, useNavigationType())
+  const path = screenOf(state.location.pathname)
+  const bars = useStore(chrome)
+  const back = useTransform(pushed, (p) => 1 - p * 0.07)
+  const corner = useTransform(pushed, (p) => p * 34)
 
   const social = path.startsWith('/friends')
   useEffect(() => keepFresh(social ? 12 : 60), [social])
+  useEffect(() => {
+    // The mushaf first, so its tab opens on the page itself at once.
+    const t = window.setTimeout(() => {
+      const quiet = () => {}
+      for (const load of [...waiting, loadLayout, loadText]) load().catch(quiet)
+    }, 1500)
+    return () => window.clearTimeout(t)
+  }, [])
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return
     const open = (e: MessageEvent<{ type?: string; path?: string }>) => {
@@ -104,36 +134,21 @@ export default function App() {
     return () => navigator.serviceWorker.removeEventListener('message', open)
   }, [navigate])
 
-  const shift = calm ? 0 : 34
+  // While a screen is swiped back to a tab, the bar is already on its way in.
+  const tab = isTab(path) ? path : state.under && isTab(state.under.pathname) ? screenOf(state.under.pathname) : null
   return (
     <>
-      <SkyView />
-      <AnimatePresence initial={false} custom={direction}>
-        <motion.div
-          key={path}
-          custom={direction}
-          style={{ position: 'absolute', inset: 0 }}
-          variants={{
-            // In Arabic a deeper screen arrives from the left and leaves the same way; in English from the right.
-            enter: (d: number) => ({ opacity: 0, x: -d * DIR * shift, scale: d ? 1 : calm ? 1 : 0.985 }),
-            rest: { opacity: 1, x: 0, scale: 1 },
-            leave: (d: number) => ({ opacity: 0, x: d * DIR * shift, transition: { duration: 0.16 }, pointerEvents: 'none' as const }),
-          }}
-          initial="enter"
-          animate="rest"
-          exit="leave"
-          transition={{ type: 'spring', bounce: 0, duration: 0.42 }}
-        >
-          <Screen path={path} location={location} />
-        </motion.div>
-      </AnimatePresence>
-      <AnimatePresence initial={false}>
-        {TAB_PATHS.includes(path) && (
-          <motion.div key="tabs" initial={{ y: 110 }} animate={{ y: 0 }} exit={{ y: 110 }} transition={{ type: 'spring', bounce: 0.1, duration: 0.45 }} style={{ position: 'absolute', insetInline: 0, bottom: 0, zIndex: 20 }}>
-            <TabBar path={path} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <motion.div className="stage" style={{ scale: back, borderRadius: corner }}>
+        <SkyView />
+        <Layers state={state} setState={setState} render={(l, name) => <Screen path={name} location={l} />} />
+        <AnimatePresence initial={false}>
+          {tab && (tab !== '/mushaf' || bars) && (
+            <motion.div key="tabs" className="dock" initial={{ y: 120 }} animate={{ y: 0 }} exit={{ y: 120 }} transition={{ type: 'spring', bounce: 0, duration: 0.42 }}>
+              <TabBar path={tab} onAgain={() => document.querySelector('[data-front] .screen')?.scrollTo({ top: 0, behavior: 'smooth' })} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
       <GiftSheet />
       <Island />
       <Spark />

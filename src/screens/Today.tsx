@@ -1,7 +1,7 @@
 import { cityName, DIR, t } from '../lib/i18n'
 import { animate } from 'motion'
-import { BookMarked, CalendarDays, ChevronDown, Compass, MapPin, Quote, Settings as Cog, Share2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { ChevronDown, MapPin, MoveHorizontal, Settings as Cog, Share2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { dayIn } from '../../shared/streak'
 import { resolve } from '../lib/content'
@@ -11,14 +11,16 @@ import { FIVE, PRAYER_NAMES, prayerState, type Place } from '../lib/prayer'
 import { DAILY_AYAT, firstOnPage, loadAdhkar, placeOf, surahName, type DhikrSet } from '../lib/quran'
 import { sky, skyAt } from '../lib/sky'
 import { social } from '../lib/social'
-import { doneCount, progress, reading, settings } from '../lib/state'
+import { change, doneCount, progress, reading, settings } from '../lib/state'
 import { useStore } from '../lib/store'
 import { sunAltitude } from '../lib/sun'
 import { Avatar, Lantern } from '../ui/bits'
 import { byNeed, openGift } from '../ui/give'
 import { Beads } from '../ui/icons'
 import { useData, useNow } from '../ui/hooks'
+import { Object3 } from '../ui/Object3'
 import { PlaceSheet } from '../ui/PlaceSheet'
+import { Widgets } from '../ui/Widgets'
 import { scrubbing, stageView, useMood } from '../ui/mood'
 
 const DAY = 86_400_000
@@ -32,25 +34,24 @@ const midnight = (at: Date, tz: string) => {
   return Math.floor(at.getTime() / 1000) * 1000 - ((get('hour') * 60 + get('minute')) * 60 + get('second')) * 1000
 }
 
-/** The real path of the sun today, right to left. Drag it and the whole sky follows. */
-function SunPath({ now, place, dots, onScrub }: { now: Date; place: Place; dots: { key: string; at: Date }[]; onScrub: (at: Date | null) => void }) {
+/** Slide a finger over the sky and the sun, the light and the hour follow it through today. Nothing is drawn: the scene is the control. */
+function SkyTouch({ now, place, onScrub, onMoved: sayMoved }: { now: Date; place: Place; onScrub: (at: Date | null) => void; onMoved: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const start = midnight(now, place.tz)
   const [free, setFree] = useState<number | null>(null)
   const back = useRef<{ stop: () => void } | null>(null)
+  const grab = useRef<{ x: number; from: number; moving: boolean } | null>(null)
 
-  const { path, y } = useMemo(() => {
+  const y = useMemo(() => {
     const alts = Array.from({ length: 97 }, (_, i) => sunAltitude(new Date(start + (i / 96) * DAY), place.lat, place.lng))
     const [lo, hi] = [Math.min(...alts), Math.max(...alts)]
-    const y = (alt: number) => FLOOR - ((alt - lo) / (hi - lo)) * (FLOOR - TOP)
-    return { y, path: alts.map((a, i) => `${i ? 'L' : 'M'}${across(i / 96).toFixed(1)} ${y(a).toFixed(1)}`).join('') }
+    return (alt: number) => FLOOR - ((alt - lo) / (hi - lo)) * (FLOOR - TOP)
   }, [start, place.lat, place.lng])
 
   const spot = (f: number) => ({ x: across(f), y: y(sunAltitude(new Date(start + f * DAY), place.lat, place.lng)) })
   const live = (now.getTime() - start) / DAY
   const f = free ?? live
   const orb = spot(f)
-  const horizon = y(-0.8)
 
   // Keep the painted sun exactly under the point on the path, also while scrolling.
   const { x: ox, y: oy } = orb
@@ -85,7 +86,13 @@ function SunPath({ now, place, dots, onScrub }: { now: Date; place: Place; dots:
     sky.set((s) => ({ ...s, ...skyAt(at, place.lat, place.lng) }))
   }
   const release = () => {
-    if (free === null) return
+    const moved = grab.current?.moving
+    grab.current = null
+    if (!moved) return
+    if (free === null) {
+      scrubbing.set(false)
+      return
+    }
     back.current = animate(free, (Date.now() - start) / DAY, {
       type: 'spring',
       bounce: 0,
@@ -106,41 +113,35 @@ function SunPath({ now, place, dots, onScrub }: { now: Date; place: Place; dots:
     },
     [],
   )
-  const at = (e: PointerEvent) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    return Math.min(0.9999, Math.max(0, DIR === 1 ? 1 - (e.clientX - r.left) / r.width : (e.clientX - r.left) / r.width))
-  }
   return (
     <div
       className="arc"
       ref={box}
       aria-hidden
       onPointerDown={(e) => {
-        if (e.button !== 0) return
-        e.currentTarget.setPointerCapture(e.pointerId)
-        back.current?.stop()
-        scrubbing.set(true)
-        show(at(e))
+        if (e.button !== 0 || !e.isPrimary) return
+        grab.current = { x: e.clientX, from: free ?? live, moving: false }
       }}
-      onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && show(at(e))}
+      onPointerMove={(e) => {
+        const g = grab.current
+        if (!g) return
+        const dx = e.clientX - g.x
+        if (!g.moving) {
+          if (Math.abs(dx) < 6) return
+          g.moving = true
+          g.x = e.clientX
+          e.currentTarget.setPointerCapture(e.pointerId)
+          back.current?.stop()
+          scrubbing.set(true)
+          sayMoved()
+          return
+        }
+        const to = g.from + (-DIR * dx) / e.currentTarget.offsetWidth
+        show(Math.min(0.9999, Math.max(0, to)))
+      }}
       onPointerUp={release}
       onPointerCancel={release}
-    >
-      <svg viewBox={`0 0 ${W} ${H}`}>
-        <defs>
-          <clipPath id="above"><rect x="-4" y="0" width={W + 8} height={horizon} /></clipPath>
-          <clipPath id="below"><rect x="-4" y={horizon} width={W + 8} height={H} /></clipPath>
-        </defs>
-        <line x1="0" x2={W} y1={horizon} y2={horizon} stroke="#fff" strokeOpacity=".28" strokeWidth=".8" />
-        <path d={path} fill="none" stroke="#fff" strokeOpacity=".75" strokeWidth="2" strokeLinejoin="round" clipPath="url(#above)" />
-        <path d={path} fill="none" stroke="#fff" strokeOpacity=".32" strokeWidth="2" strokeLinejoin="round" clipPath="url(#below)" />
-        {dots.map((d) => {
-          const p = spot((d.at.getTime() - start) / DAY)
-          return <circle key={d.key} cx={p.x} cy={p.y} r="3.6" fill="#fff" fillOpacity={d.at.getTime() <= start + f * DAY ? 1 : 0.6} />
-        })}
-        <circle cx={orb.x} cy={orb.y} r="13" fill="none" stroke="#fff" strokeOpacity={free === null ? 0.35 : 0.9} strokeWidth="1.4" />
-      </svg>
-    </div>
+    />
   )
 }
 
@@ -194,7 +195,7 @@ function DayRings({ sets, day, now }: { sets: DhikrSet[]; day: string; now: stri
             <Link to={`/adhkar/${r.id}`}>
               <i style={{ background: r.colour }} />
               <b>{r.name}</b>
-              <span className="num">{r.all > 0 && (r.got === r.all ? t('اكتملت') : t('{0} من {1}', num(r.got), num(r.all)))}</span>
+              <span className="num">{r.all > 0 && (r.got === r.all ? t('اكتملت') : r.got ? t('{0} من {1}', num(r.got), num(r.all)) : num(r.all))}</span>
             </Link>
           </li>
         ))}
@@ -202,13 +203,6 @@ function DayRings({ sets, day, now }: { sets: DhikrSet[]; day: string; now: stri
     </section>
   )
 }
-
-const TOOLS = [
-  { to: '/tasbih', label: t('المسبحة'), Icon: Beads, a: '#f2b45f', b: '#c06a1e' },
-  { to: '/qibla', label: t('القبلة'), Icon: Compass, a: '#4cc2a8', b: '#14746a' },
-  { to: '/calendar', label: t('التقويم'), Icon: CalendarDays, a: '#7ea2ff', b: '#3a55c8' },
-  { to: '/hadith', label: t('الحديث'), Icon: Quote, a: '#d98bd0', b: '#8a3f95' },
-] as const
 
 export default function Today() {
   const now = useNow(1000)
@@ -250,7 +244,8 @@ export default function Today() {
             <small>{face.half}</small>
           </p>
           <p className="sub num">{scrub ? cityName(s.place.name) : next.at.getTime() - now.getTime() < 60_000 ? t('حان وقتها') : t('بعد {0}', remaining(next.at.getTime() - now.getTime()))}</p>
-          <SunPath now={now} place={s.place} dots={FIVE.map((key) => ({ key, at: today[key] }))} onScrub={setScrub} />
+          {!s.skyTried && <p className="hint"><MoveHorizontal size={17} aria-hidden /> {t('حرّك إصبعك على السماء لترى يومك')}</p>}
+          <SkyTouch now={now} place={s.place} onScrub={setScrub} onMoved={() => settings.get().skyTried || change({ skyTried: true })} />
         </div>
         <Link to="/prayer" className="glass times-card" style={{ display: 'block' }}>
           <ul className="times">
@@ -268,9 +263,7 @@ export default function Today() {
         <DayRings sets={adhkar} day={day} now={dailyAdhkar(current)} />
         <div className="duo">
           <Link to={`/mushaf/${page.page}`} className="folio-card">
-            <span className="surah-name" dir="ltr" aria-hidden>
-              {String(surah.n).padStart(3, '0')}
-            </span>
+            <Object3 calm name="mushaf" make={(k) => k.book({ title: t('القرآن الكريم'), leather: '#0d3b2c', font: DIR > 0 ? 'Hafs' : 'Georgia, serif' })} drawing={<span className="surah-name" dir="ltr">{String(surah.n).padStart(3, '0')}</span>} />
             <span>
               <b>{page.at ? t('أكمل القراءة') : t('ابدأ القراءة')}</b>
               <span className="at">
@@ -316,14 +309,7 @@ export default function Today() {
           </Link>
         </div>
 
-        <nav className="glass tools" aria-label={t('أدوات')}>
-          {TOOLS.map(({ to, label, Icon, a, b }) => (
-            <Link key={to} to={to}><i style={{ '--a': a, '--b': b } as CSSProperties}><Icon size={25} /></i>{label}</Link>
-          ))}
-        </nav>
-        <Link to="/saved" className="glass card" style={{ display: 'flex', gap: 12, alignItems: 'center', paddingBlock: 15 }}>
-          <BookMarked size={21} aria-hidden /> <b style={{ fontWeight: 600 }}>{t('محفوظاتك')}</b>
-        </Link>
+        <Widgets now={now} />
         <span className="sr" aria-live="polite">{t('الصلاة القادمة {0} الساعة {1}', t(PRAYER_NAMES[next.key]), clockText(next.at, s.place.tz))}</span>
       </div>
       <PlaceSheet open={picking} onClose={() => setPicking(false)} />
