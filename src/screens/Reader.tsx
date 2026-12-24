@@ -41,6 +41,14 @@ const Star = () => (
   </svg>
 )
 
+/** The shape of a page while it is on its way, so the paper is never blank. */
+const Waiting = () => (
+  <div className="waiting" role="status">
+    <span className="sr">{t('تُفتح الصفحة')}</span>
+    {Array.from({ length: 13 }, (_, i) => <i key={i} />)}
+  </div>
+)
+
 interface LeafProps {
   page: number
   lines: Line[]
@@ -96,6 +104,7 @@ const Leaf = memo(function Leaf({ page, lines, text, ink, tajweed, from, to, pla
         <span>{t('الجزء {0}', num(juzOf(first)))}</span>
       </div>
       <div className="lines">
+        {!state && late && !text && <Waiting />}
         {state?.ok || (!state && !(late && text)) ? (
           <div
             className={state?.font.darkInk ? 'fit inverted' : 'fit'}
@@ -517,6 +526,7 @@ function Book({ page }: { page: number }) {
           }}
         >
           <div className="roll" style={{ width: `${spreads * 100}%` }}>
+            {!layout.data && <div className="spread" style={{ width: `${100 / spreads}%`, right: `${(at * 100) / spreads}%` }}><section className="leaf"><Waiting /></section></div>}
             {layout.data &&
               shown.map((i) => (
                 <div key={i} className={two ? 'spread two' : 'spread'} style={{ width: `${100 / spreads}%`, right: `${(i * 100) / spreads}%` }} inert={i !== at}>

@@ -422,6 +422,7 @@ const words: Record<string, string> = {
   'مدى الاستماع': 'How far to listen',
   'هذه الصفحة': 'This page',
   'السورة': 'This surah',
+  'تُفتح الصفحة': 'Opening the page',
   'متواصل': 'Continuous',
   'غيّر القارئ، الآن {0}': 'Change the reciter, now {0}',
   '{0}، الآية {1}': '{0}, ayah {1}',
