@@ -25,14 +25,11 @@ const set = (v) => js(`localStorage.setItem('hidaya2:settings', arguments[0])`, 
 const press = (sel, i, dx) => js(`const e=document.querySelectorAll(arguments[0])[arguments[1]],r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;const f=(t,x)=>e.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,isPrimary:true,button:0,pointerId:1,pointerType:'touch',clientX:x,clientY:y}));HTMLElement.prototype.setPointerCapture=()=>{};f('pointerdown',x);f('pointermove',x+arguments[2]/2);f('pointermove',x+arguments[2])`, sel, i, dx)
 try {
   await go(base + '/about', 3000)
-  await set({ paper: 'dark' }); await go(base + '/mushaf/50', 7000); shot('s1'); console.log(JSON.stringify(await state()))
-  await press('.tabs a', 1, -45); await wait(1500); shot('s2')
-  await set({ paper: 'light' }); await go(base + '/mushaf/50', 6000); await js(`document.querySelectorAll('.tools-bar button')[1].click()`); await wait(2500); shot('s3')
-  await set({}); await go(base + '/', 7000); shot('s4'); await press('.tabs a', 1, -45); await wait(1500); shot('s5')
-  await set({ mode: 'light' }); await go(base + '/', 7000); await press('.tabs a', 1, -45); await wait(1500); shot('s6')
+  let n = 0
+  for (const [v, page] of [[{ paper: 'light' }, 256], [{ paper: 'dark' }, 256], [{ paper: 'sepia' }, 50], [{ paper: 'light', tajweed: false }, 256]]) {
+    await set(v); await go(base + '/mushaf/' + page, 6000); shot('m' + ++n)
+    console.log(JSON.stringify(await js(`return {f:[...document.querySelectorAll('.spread:not([inert]) .fit')].map(x=>x.className+' '+getComputedStyle(x).fontFamily+' '+getComputedStyle(x).fontPalette+' '+getComputedStyle(x).opacity),r:performance.getEntriesByType('resource').map(x=>x.name).filter(x=>/quran.*woff2/.test(x)&&!/arabic/.test(x)).map(x=>x.split('/hafs/')[1])}`)))
+  }
   await go('https://example.com', 1500)
 } catch (e) { console.log('FAILED', e.message); shot('failed') }
-// the real thing, to compare with
-for (const app of ['com.apple.Health', 'com.apple.mobileslideshow', 'com.apple.Maps', 'com.apple.Fitness'])
-  try { execSync(`xcrun simctl launch ${process.env.UDID} ${app}`); await wait(7000); shot('apple-' + app.split('.').pop()) } catch { console.log('no', app) }
 await call(S, undefined, 'DELETE').catch(() => {})
