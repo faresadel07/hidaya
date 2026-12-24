@@ -22,7 +22,7 @@ await test('tabs', async()=>{ await go('/'); const tab=(i)=>`.tabs a:nth-of-type
   ok('lens sits under the finger',off<3,off.toFixed(1)); await w(700); ok('slide chooses the tab',url()==='/adhkar',url())
   await drag([to,last,to],{}); await w(500); ok('sliding away and back stays',url()==='/adhkar'); const m=await mid(tab(2)); await p.touchscreen.tap(...m); await w(1500); ok('tap chooses',url()==='/mushaf',url())
   const lens=await p.locator('.tabs > .lens').boundingBox(); ok('lens rests on the tab',Math.abs(lens.x+lens.width/2-m[0])<2) })
-await test('reader', async()=>{ await go('/mushaf'); ok('text is there at once', await p.locator('.spread:not([inert]) .line').count()>6)
+await test('reader', async()=>{ await go('/mushaf'); ok('text is there at once', await p.evaluate(()=>[...document.querySelectorAll('.spread:not([inert]) :is(.fit,.fallback) [data-a]')].some(x=>+getComputedStyle(x.closest('.fit,.fallback')).opacity>0.1)))
   await p.touchscreen.tap(195,20); await w(700); ok('tap on margin hides bars', !(await p.locator('.tabs').count())&&!(await p.locator('.tools-bar').count())); await p.screenshot({path:S+'g2.png'})
   await p.locator('.reveal').tap(); await w(700); ok('page number brings them back', await p.locator('.tools-bar').count()===1)
   await go('/mushaf/50'); await drag([[60,400],[330,400]],{step:8}); await w(1300); ok('swipe turns the page and hides bars', url()==='/mushaf/51'&&!(await p.locator('.tools-bar').count()),url())

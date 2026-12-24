@@ -43,7 +43,7 @@ jobs:
           rm -rf src && git checkout -q HEAD -- . && mkdir dist && cp -r /tmp/new/* dist/
           (nohup npx vite preview --port 5180 --strictPort > /dev/null 2>&1 &)
           (nohup npx vite preview --port 5179 --strictPort --outDir /tmp/old > /dev/null 2>&1 &)
-          sleep 5
+          for p in 5179 5180; do for i in $(seq 60); do curl -s -o /dev/null http://localhost:$p && break; sleep 1; done; done
           for i in 1 2; do echo "== before"; BASE=http://localhost:5179 node ios/glide.mjs; echo "== after"; BASE=http://localhost:5180 node ios/glide.mjs; done
   safari:
     runs-on: macos-latest
