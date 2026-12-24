@@ -33,3 +33,4 @@ pdfrender.mjs
 .content-cache/
 .local-db/
 .env*
+.vercel

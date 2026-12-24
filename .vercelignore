@@ -2,3 +2,8 @@ public/
 .content-cache/
 .local-db/
 docs/
+dist/
+extract.mjs
+pdfcount.mjs
+pdfrender.mjs
+*.log
