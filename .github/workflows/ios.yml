@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["checks", "kept.mjs chromium", "kept.mjs webkit", "kept.mjs firefox", "count.mjs chromium", "count.mjs webkit"]
+        run: ["checks", "new.mjs chromium audio", "new.mjs webkit audio", "new.mjs firefox audio"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["dhikr"]
+        run: ["lock", "np"]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

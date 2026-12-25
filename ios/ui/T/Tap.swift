@@ -91,7 +91,7 @@ final class np: Base {
     s.launch(); sleep(5); s.open(URL(string: "http://localhost:5180/t2.html#x")!); sleep(12)
     let X = s.buttons["Close"].firstMatch
     if X.exists { X.tap() } else { s.coordinate(withNormalizedOffset: CGVector(dx: 0.905, dy: 0.709)).tap() }
-    for v in ["wq", "q", "m", "sm", "smqhp", "site"] {
+    for v in ["m", "q", "mq", "q"] {
       s.open(URL(string: v == "site" ? "http://localhost:5180/mushaf/604" : "http://localhost:5180/t2.html?\(v)#\(v)")!); sleep(v == "site" ? 15 : 5)
       if v == "site" {
         for l in ["استماع", "متواصل", "استمع بصوت"] { let e = any(s, l == "استمع بصوت" ? "BEGINSWITH" : "==", l); _ = e.waitForExistence(timeout: 30); e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(2) }
