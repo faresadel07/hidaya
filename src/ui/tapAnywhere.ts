@@ -42,7 +42,7 @@ export function useTapAnywhere(tap: () => void) {
     /** Called when a dhikr is finished. */
     pause: () => {
       const now = performance.now()
-      rest.current = { until: now + 700, last: now, on: true }
+      rest.current = { until: now + 800, last: now, on: true }
     },
     resting,
     /** For the visible button: the keyboard and screen readers click it without a finger. */

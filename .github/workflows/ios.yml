@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["checks", "count.mjs chromium", "count.mjs webkit", "count.mjs firefox"]
+        run: ["count.mjs chromium", "count.mjs chromium again"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["dhikr"]
+        run: ["np"]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

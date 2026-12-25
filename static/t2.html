@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf8><meta name=viewport content="width=device-width"><button id=b style="position:fixed;inset:0;width:100%;height:100%;font-size:40px">go</button><script>
+localStorage.setItem('hidaya2:settings','{"placeChosen":true,"livingSky":false,"edition":2}')
+const v=location.hash.slice(1),has=(c)=>v.includes(c),m=navigator.mediaSession
+const meta=()=>m.metadata=new MediaMetadata({title:'v-'+v,artist:'x',artwork:[{src:location.origin+'/art/113.jpg',sizes:'800x800',type:'image/jpeg'}]})
+const hand=()=>{for(const k of ['play','pause','stop','nexttrack','previoustrack','seekto'])m.setActionHandler(k,()=>{});m.setActionHandler('seekbackward',null);m.setActionHandler('seekforward',null)}
+b.onclick=()=>{const a=new Audio();a.preload='auto';window.a=a
+if(has('s')&&navigator.audioSession)navigator.audioSession.type='playback'
+a.loop=true;a.onplaying=()=>{b.textContent='on';if(has('q'))meta();if(has('h'))hand();if(has('p'))m.setPositionState({duration:a.duration,playbackRate:1,position:a.currentTime})
+if(has('t'))a.ontimeupdate=()=>m.setPositionState({duration:a.duration,playbackRate:1,position:a.currentTime})}
+a.src=has('w')?'/tone.wav':'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/113.mp3';a.play();if(has('m'))meta()}
+</script>
