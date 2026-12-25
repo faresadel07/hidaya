@@ -37,11 +37,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["new", "old"]
+        run: ["new", "new2", "old", "old2"]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - if: matrix.run == 'old'
+      - if: startsWith(matrix.run, 'old')
         run: rm -rf src && git checkout b61f1c3 -- src index.html vite.config.ts
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
