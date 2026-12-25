@@ -32,14 +32,14 @@ final class lock: Base {
   }
   func testAll() {
     continueAfterFailure = true
-    s.launch(); sleep(5); s.open(URL(string: "https://hidaya-pearl.vercel.app/about")!); sleep(40); shot("a-warm")
+    s.launch(); sleep(5); s.open(URL(string: "http://localhost:5180/about")!); sleep(40); shot("a-warm")
     let X = s.buttons["Close"].firstMatch
     if X.exists { X.tap() } else { s.coordinate(withNormalizedOffset: CGVector(dx: 0.905, dy: 0.709)).tap() }
-    sleep(2); s.open(URL(string: "https://hidaya-pearl.vercel.app/mushaf/604")!)
+    sleep(2); s.open(URL(string: "http://localhost:5180/mushaf/604")!)
     print("TAP ready \(s.webViews.buttons["استماع"].firstMatch.waitForExistence(timeout: 90))"); sleep(12); shot("a-page")
     for i in 0..<3 { press("==", "استماع"); sleep(3); if any(s, "==", "متواصل").exists { break }; print("TAP again \(i)") }
     shot("b-sheet"); press("==", "متواصل"); press("BEGINSWITH", "استمع بصوت"); sleep(8); shot("c-playing")
-    XCUIDevice.shared.press(.home); sleep(2)
+    XCUIDevice.shared.press(.home); sleep(3); shot("c-home")
     let lock = NSSelectorFromString("pressLockButton"); print("TAP can lock \(XCUIDevice.shared.responds(to: lock))")
     XCUIDevice.shared.perform(lock); sleep(3)
     for i in 1...7 { XCUIDevice.shared.press(.home); sleep(2); shot("d-lock\(i)"); XCUIDevice.shared.perform(lock); sleep(8) }
@@ -59,6 +59,24 @@ final class art: Base {
     let lock = NSSelectorFromString("pressLockButton")
     XCUIDevice.shared.press(.home); sleep(2); shot("b"); XCUIDevice.shared.perform(lock); sleep(2); XCUIDevice.shared.press(.home)
     for i in 1...14 { sleep(7); shot("l\(i)"); if i % 2 == 0 { XCUIDevice.shared.perform(lock); sleep(1); XCUIDevice.shared.press(.home) } }
+    print("TAP done")
+  }
+}
+
+final class dhikr: Base {
+  func testAll() {
+    continueAfterFailure = true
+    let s = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+    s.launch(); sleep(5); s.open(URL(string: "http://localhost:5180/about")!); sleep(35)
+    let X = s.buttons["Close"].firstMatch
+    if X.exists { X.tap() } else { s.coordinate(withNormalizedOffset: CGVector(dx: 0.905, dy: 0.709)).tap() }
+    sleep(2); s.open(URL(string: "http://localhost:5180/adhkar/prayer?at=5")!); sleep(20); shot("a")
+    let c = { s.webViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", "اضغط للعد")).firstMatch.label }
+    print("TAP start " + c())
+    for (i, d) in [(0.5, 0.35), (0.1, 0.3), (0.9, 0.5), (0.15, 0.75), (0.5, 0.2)].enumerated() { s.coordinate(withNormalizedOffset: CGVector(dx: d.0, dy: d.1)).tap(); sleep(1); print("TAP \(i + 1) " + c()) }
+    let m = s.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)); m.doubleTap(); sleep(1); print("TAP double +2 " + c())
+    m.press(forDuration: 1.2); sleep(1); print("TAP held +0 " + c()); shot("b")
+    m.press(forDuration: 0.05, thenDragTo: s.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))); sleep(1); print("TAP dragged +0 " + c()); shot("c")
     print("TAP done")
   }
 }

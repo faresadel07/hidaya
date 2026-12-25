@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["art", "lock"]
+        run: ["dhikr", "lock"]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
