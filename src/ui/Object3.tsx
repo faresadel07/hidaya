@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Piece } from '../objects/studio'
 import { t } from '../lib/i18n'
+import { steadyFor } from './calm'
 import { objects, settled, type Kinds } from './kit'
 
 interface Props<P extends Piece> {
@@ -32,6 +33,8 @@ export function Object3<P extends Piece>({ make, name, drawing, onReady, calm = 
         const [kinds] = await Promise.all([objects(), Promise.race([settled, new Promise((go) => window.setTimeout(go, 6000))])])
         // Letters are painted on some pieces, so their typefaces come first.
         await Promise.all([document.fonts.load("600 20px 'IBM Plex Sans Arabic'", `${t('ش')}1`), document.fonts.load("20px 'Hafs'", String.fromCodePoint(0x642))])
+        // Building a piece takes a moment of the page, so it waits for a finger or a screen that is moving.
+        for (let i = 0; calm && live && i < 20 && steadyFor() > 0; i++) await new Promise((go) => window.setTimeout(go, steadyFor() + 120))
         if (!live || !canvas.current) return
         const piece = now.current.make(kinds)
         const end = await kinds.show(canvas.current, piece, calm, () => live && setReady(true))
