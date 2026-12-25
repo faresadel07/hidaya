@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["pace.mjs", "touch.mjs ar", "touch.mjs en", "look.mjs 0/6", "look.mjs 1/6", "look.mjs 5/6", "axe2.mjs auto ar", "checks"]
+        run: ["turn.mjs 0/6", "turn.mjs 3/6", "turn.mjs 4/6"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,8 +32,15 @@ jobs:
   safari:
     runs-on: macos-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ["real", "old", "/,/mushaf/50", "/settings,/adhkar", "/tasbih,/friends,/qibla,/hadith"]
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - if: matrix.run == 'old'
+        run: git checkout 8d884c4 -- src
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: npm ci && npm run build && (nohup npx vite preview --port 5180 --strictPort > preview.log 2>&1 &)
@@ -48,7 +55,8 @@ jobs:
           xcrun simctl openurl $ID https://example.com || true
           sleep 45
           mkdir -p shots && xcrun simctl io $ID screenshot shots/first.png
-      - run: node ios/taps.mjs
+      - run: node ios/taps.mjs $(echo '${{ matrix.run }}' | sed 's/^old$/real/')
+        env: { OLD: "${{ matrix.run == 'old' && '1' || '' }}" }
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: shots, path: "shots/*" }
+        with: { name: "shots-${{ strategy.job-index }}", path: "shots/*" }

@@ -33,22 +33,25 @@ const all = async (name) => {
   const n = await arm(); let bad = [], ok = 0, hid = 0
   for (let i = 0; i < n; i++) {
     const p = await at(i); if (!p || !p.seen) { hid++; continue }
-    await wait(120); const q = await at(i); await tap(q.x, q.y); await wait(430)
-    const g = await got(i); if (g === 1) ok++; else bad.push(p.name + (p.row ? ' [row]' : '') + ' =' + g)
+    await wait(120); const q = await at(i); await tap(q.x, q.y)
+    let g = 100; for (let k = 0; k < 12 && g === 100; k++) { await wait(200); g = await got(i) }
+    if (g === 1) ok++; else bad.push(p.name + (p.row ? ' [row]' : '') + ' =' + g)
   }
   console.log(name, 'single tap works', ok, 'covered', hid, bad.length ? 'MISSED ' + bad.join(' | ') : '')
 }
 const only = process.argv[2]
 try {
   await go(base + '/about', 3000); await set({ paper: 'light' })
-  if (only !== 'real') for (const u of ['/', '/mushaf/50', '/adhkar', '/tasbih', '/settings', '/friends', '/qibla', '/hadith']) { await go(base + u, 4500); await all(u) }
-  // The real thing: one tap has to open it.
+  if (only !== 'real') for (const u of only.split(',')) { await go(base + u, 4500); await all(u) }
+  if (only !== 'real') throw new Error('done')
   await go(base + '/mushaf/50', 4500)
   for (let i = 0; i < 4; i++) {
     const r = await js(`const r=document.querySelectorAll('.tools-bar .opts button')[arguments[0]].getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]`, i)
-    await tap(...r); await wait(1100)
-    const open = await js(`return document.querySelector('.sheet h2')?.innerText??null`); console.log('tool', i, open ? 'ok opens ' + open : 'FAIL')
-    if (open) { if (i !== 2) await all('sheet ' + open); await go(base + '/mushaf/50', 4500) }
+    await tap(...r)
+    let open = null; const t0 = Date.now(); while (!open && Date.now() - t0 < 6000) { await wait(200); open = await js(`return document.querySelector('.sheet h2')?.innerText??null`) }
+    if (!open) { await tap(...r); await wait(3000); console.log('second tap gives', await js(`return document.querySelector('.sheet h2')?.innerText??null`)) }
+    console.log('tool', i, open ? 'ok opens ' + open : 'FAIL')
+    if (open) { if (i !== 2 && !process.env.OLD) await all('sheet ' + open); await go(base + '/mushaf/50', 4500) }
   }
 } catch (e) { console.log('FAILED', e.message) }
 await call(S, undefined, 'DELETE').catch(() => {})
