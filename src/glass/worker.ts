@@ -31,11 +31,11 @@ void main(){
   vec2 e = vec2(.4, 0.);
   vec2 n = normalize(vec2(capsule(d + e.xy) - capsule(d - e.xy), capsule(d + e.yx) - capsule(d - e.yx)) + 1e-5);
   // A flat top with a round rim: straight through the middle, and bending harder and harder towards the edge.
-  float rim = half_.y * .66;
+  float rim = half_.y * .42;
   float t = clamp(-far / rim, 0., 1.);
   float bend = 1. - sqrt(1. - (1. - t) * (1. - t));
-  vec2 from = mid + d / (1. + .13 * lift) - n * bend * half_.y * .82 * lift;
-  vec2 split = n * bend * 2.6 * lift;
+  vec2 from = mid + d / (1. + .07 * lift) - n * bend * half_.y * .46 * lift;
+  vec2 split = n * bend * 1.5 * lift;
   vec3 c = vec3(ink_at(from + split), ink_at(from), ink_at(from - split));
   float most = max(c.r, max(c.g, c.b));
   vec4 glyph = vec4(tint.rgb * c, most) * tint.a;

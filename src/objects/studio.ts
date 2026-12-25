@@ -1,4 +1,5 @@
 import { ACESFilmicToneMapping, DirectionalLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type Object3D, type Texture } from 'three'
+import { steadyFor } from '../ui/calm'
 import { light } from './light'
 
 /** What moves a piece from outside: the lean of the phone or the finger, and the scroll of the page. */
@@ -97,7 +98,10 @@ function loop(now: number) {
   const seen = [...views].filter((v) => v.shown)
   const small = seen.filter((v) => v.calm)
   turn++
+  // While a finger scrolls or a screen moves, the small ones hold their picture.
+  const busy = steadyFor() > 0
   for (const v of seen) {
+    if (busy && v.calm && !v.fresh) continue
     const mine = !v.calm || v.fresh || small[turn % Math.max(2, small.length)] === v
     const changed = v.piece.step(now / 1000, v.calm ? dt * Math.max(2, small.length) : dt, sway)
     if (mine && (changed || v.fresh)) draw(v)
