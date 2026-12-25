@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["look.mjs 0/2", "touch.mjs ar", "new.mjs webkit audio", "checks"]
+        run: ["live.mjs", "livepage.mjs", "new.mjs chromium audio,practice", "new.mjs chromium memorise,data", "new.mjs chromium offline", "new.mjs webkit audio,practice", "new.mjs firefox audio,practice", "touch.mjs ar", "turn.mjs 3", "glass.mjs", "upd.mjs"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,10 +24,14 @@ jobs:
         run: npx playwright-core install --with-deps $(echo '${{ matrix.run }}' | cut -d' ' -f2)
       - if: matrix.run != 'checks'
         run: npm run build && (nohup npx vite preview --port 5180 --strictPort > preview.log 2>&1 &) && sleep 4
+      - if: matrix.run == 'upd.mjs'
+        run: |
+          sed -i 's/"version": "2.7.0"/"version": "2.8.0"/' package.json && npx vite build --outDir d-next > /dev/null && sed -i 's/"version": "2.8.0"/"version": "2.7.0"/' package.json
+          git fetch -q --depth 1 origin 57be8384 2>/dev/null || git fetch -q --unshallow; rm -rf src static; git checkout 57be838 -- src static index.html vite.config.ts && npx vite build --outDir d-old > /dev/null
       - if: contains(matrix.run, 'firefox')
         run: sudo apt-get install -y -qq pulseaudio > /dev/null && pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=out
       - if: matrix.run != 'checks'
-        run: SLOW=2 node ios/${{ matrix.run }}
+        run: BASE=https://hidaya-pearl.vercel.app SLOW=2 node ios/${{ matrix.run }}
       - id: name
         if: always()
         run: echo "n=$(echo '${{ matrix.run }}' | tr ' ./,' '----')" >> $GITHUB_OUTPUT
