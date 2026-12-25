@@ -295,9 +295,21 @@ export async function createStage(canvas: HTMLCanvasElement | OffscreenCanvas, {
     else if (ratio > 0.75) ratio = 0.75
     else every = 2
   }
+  // A worker is never made to wait for the graphics chip, and pictures it asks for too soon would queue up in front of
+  // everything the page wants to show. So the next one is asked for only when the last is finished.
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  let mark: WebGLSync | null = null
+  const drawing = () => {
+    if (!mark) return false
+    if (gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) return true
+    gl.deleteSync(mark)
+    mark = null
+    return false
+  }
   const draw = (t: number) => {
     frame = 0
     if (lost || over || hidden()) return
+    if (drawing()) return ask()
     const gap = t - seen
     seen = t
     // The shortest refresh this screen gives: 120 or 60 a second, or 30 while it saves power.
@@ -317,6 +329,8 @@ export async function createStage(canvas: HTMLCanvasElement | OffscreenCanvas, {
     const pace = Math.max(every, !busy && t - touched > 12_000 && beat < 20 ? 2 : 1)
     if (dirty || ((busy || !calm) && !(held && every > 1) && ++tick % pace === 0)) {
       paint(t, Math.min(t - last, 100) / 1000, calm, held)
+      mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      gl.flush()
       last = t
       dirty = false
       if (!shown) show((shown = true))
@@ -337,6 +351,7 @@ export async function createStage(canvas: HTMLCanvasElement | OffscreenCanvas, {
   }
   const onBack = () => {
     lost = false
+    mark = null
     shadowKey = ''
     nudge()
   }
