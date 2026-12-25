@@ -27,13 +27,18 @@ final class icon: Base {
 final class lock: Base {
   let s = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
   func press(_ p: String, _ l: String) {
-    let e = any(s, p, l); guard e.waitForExistence(timeout: 15) else { print("TAP no \(l)"); shot("no"); return }
+    let e = any(s, p, l); guard e.waitForExistence(timeout: 30) else { print("TAP no \(l)"); shot("no"); return }
     e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(2)
   }
   func testAll() {
     continueAfterFailure = true
-    s.launch(); sleep(5); s.open(URL(string: "http://localhost:5180/mushaf/604")!); sleep(25); shot("a-page")
-    press("==", "استماع"); shot("b-sheet"); press("==", "متواصل"); press("BEGINSWITH", "استمع بصوت"); sleep(5); shot("c-playing")
+    s.launch(); sleep(5); s.open(URL(string: "http://localhost:5180/about")!); sleep(40); shot("a-warm")
+    let X = s.buttons["Close"].firstMatch
+    if X.exists { X.tap() } else { s.coordinate(withNormalizedOffset: CGVector(dx: 0.905, dy: 0.709)).tap() }
+    sleep(2); s.open(URL(string: "http://localhost:5180/mushaf/604")!)
+    print("TAP ready \(s.webViews.buttons["استماع"].firstMatch.waitForExistence(timeout: 90))"); sleep(12); shot("a-page")
+    for i in 0..<3 { press("==", "استماع"); sleep(3); if any(s, "==", "متواصل").exists { break }; print("TAP again \(i)") }
+    shot("b-sheet"); press("==", "متواصل"); press("BEGINSWITH", "استمع بصوت"); sleep(8); shot("c-playing")
     XCUIDevice.shared.press(.home); sleep(2)
     let lock = NSSelectorFromString("pressLockButton"); print("TAP can lock \(XCUIDevice.shared.responds(to: lock))")
     XCUIDevice.shared.perform(lock); sleep(3)
