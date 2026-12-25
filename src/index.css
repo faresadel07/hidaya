@@ -351,7 +351,7 @@ nav.glide, .acts.glide, .tools-bar.glide { touch-action: none; }
 .reader { position: absolute; inset: 0; display: flex; flex-direction: column; }
 /* The pages lie on each other: the open one on top, its neighbours ready below. */
 .leaves { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; outline: none; }
-.leaf { scrollbar-width: none; }
+.leaf { scrollbar-width: none; touch-action: pan-y pinch-zoom; }
 .spread { position: absolute; inset: 0; z-index: 3; display: flex; justify-content: center; background: var(--p); }
 .spread[inert] { z-index: 1; }
 .spread[inert]:has(+ .spread:not([inert])) { z-index: 0; }
