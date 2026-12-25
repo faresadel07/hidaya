@@ -677,7 +677,7 @@ function Book({ page }: { page: number }) {
       )}
       <AnimatePresence initial={false}>
         {bars && (
-          <motion.div key="tools" className="deck" initial={{ y: 190 }} animate={{ y: 0 }} exit={{ y: 190 }} transition={{ type: 'spring', bounce: 0, duration: 0.42 }}>
+          <motion.div key="tools" className="deck" initial={{ transform: 'translateY(190px)' }} animate={{ transform: 'translateY(0px)' }} exit={{ transform: 'translateY(190px)' }} transition={{ type: 'spring', bounce: 0, duration: 0.42 }}>
             <Glide clear className="liquid tools-bar" index={-1} role="toolbar" label={t('أدوات القراءة')}>
               <button data-g onClick={() => setSheet('index')}><List size={19} />{t('الفهرس')}</button>
               <button data-g onClick={() => (playing === null ? listening.set({ from: firstOnPage(page) }) : player$.toggle())}>

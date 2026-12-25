@@ -146,7 +146,7 @@ export default function App() {
         <Layers state={state} setState={setState} render={(l, name) => <Screen path={name} location={l} />} />
         <AnimatePresence initial={false}>
           {tab && (tab !== '/mushaf' || bars) && (
-            <motion.div key="tabs" className="dock" initial={{ y: 120 }} animate={{ y: 0 }} exit={{ y: 120 }} transition={{ type: 'spring', bounce: 0, duration: 0.42 }}>
+            <motion.div key="tabs" className="dock" initial={{ transform: 'translateY(120px)' }} animate={{ transform: 'translateY(0px)' }} exit={{ transform: 'translateY(120px)' }} transition={{ type: 'spring', bounce: 0, duration: 0.42 }}>
               <TabBar path={tab} onAgain={() => document.querySelector('[data-front] .screen')?.scrollTo({ top: 0, behavior: 'smooth' })} />
             </motion.div>
           )}

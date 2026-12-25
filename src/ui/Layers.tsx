@@ -1,13 +1,14 @@
-import { animate, AnimatePresence, motion, useMotionValue, usePresence, usePresenceData, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue } from 'motion/react'
+import { AnimatePresence, motion, useMotionValue, usePresence, usePresenceData, useReducedMotion, useTransform, type MotionValue } from 'motion/react'
 import { useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { useNavigate, type Location } from 'react-router-dom'
 import { DIR } from '../lib/i18n'
 import { steady } from './calm'
+import { carry, halt } from './carry'
 import { Front, isTab, native, parentOf, screenOf, trail } from './nav'
 import { project, speedometer } from './physics'
 import type { Move, Walk } from './walk'
 
-const GLIDE = { type: 'spring', bounce: 0, duration: 0.46 } as const
+const GLIDE = { duration: 0.46 }
 /** Phones move a whole width; on wide screens a short step with a fade reads better. */
 const travel = () => (window.innerWidth <= 700 ? window.innerWidth : 70)
 
@@ -26,14 +27,16 @@ function Layer({ under, move, swipe, children }: { under: boolean; move: Move; s
     const m = (present ? move : leaving) ?? move
     steady(520)
     const fade = calm || !m.dir || travel() < window.innerWidth
+    const slide = { el: box.current, at: (v: number) => ({ transform: `translateX(${v}px)` }) }
+    const fading = { el: box.current, at: (v: number) => ({ opacity: v }) }
     if (present) {
       if (fresh.current && !under && !m.still) {
         own.jump(calm ? 0 : -m.dir * DIR * travel())
         if (fade) opacity.jump(0)
       }
       fresh.current = false
-      animate(own, 0, GLIDE)
-      animate(opacity, 1, { duration: 0.22 })
+      carry(own, 0, GLIDE, [slide])
+      carry(opacity, 1, { duration: 0.3 }, [fading])
       return
     }
     if (m.still) {
@@ -43,7 +46,10 @@ function Layer({ under, move, swipe, children }: { under: boolean; move: Move; s
       return () => cancelAnimationFrame(soon)
     }
     let live = true
-    void Promise.all([animate(own, calm ? 0 : m.dir * DIR * travel(), GLIDE), animate(opacity, fade ? 0 : 1, { duration: 0.16 })]).then(() => live && remove?.())
+    let left = 2
+    const gone = () => --left || !live || remove?.()
+    carry(own, calm ? 0 : m.dir * DIR * travel(), GLIDE, [slide], gone)
+    carry(opacity, fade ? 0 : 1, { duration: 0.22 }, [fading], gone)
     return () => {
       live = false
     }
@@ -52,7 +58,7 @@ function Layer({ under, move, swipe, children }: { under: boolean; move: Move; s
   }, [present])
 
   return (
-    <motion.div ref={box} className="layer" data-front={(present && !under) || undefined} inert={!present || under} style={{ x, opacity }}>
+    <motion.div ref={box} className="layer" data-front={(present && !under) || undefined} data-under={under || undefined} inert={!present || under} style={{ x, opacity }}>
       <Front value={!under && present}>{children}</Front>
     </motion.div>
   )
@@ -74,7 +80,7 @@ export function Layers({ state, setState, render }: { state: Walk; setState: (ne
   const navigate = useNavigate()
   const swipe = useMotionValue(0)
   const touch = useRef<Swipe | null>(null)
-  const run = useRef<AnimationPlaybackControls | null>(null)
+  const box = useRef<HTMLDivElement>(null)
   const leaving = useRef(false)
   const swallow = useRef(0)
   const { list, under, move } = state
@@ -85,7 +91,7 @@ export function Layers({ state, setState, render }: { state: Walk; setState: (ne
     trail.list = list
     native.moved = native.swiped = leaving.current = false
     touch.current = null
-    run.current?.stop()
+    halt(swipe)
     swipe.jump(0)
     // A new place in the walk is what resets the gesture.
   }, [list, swipe])
@@ -99,30 +105,26 @@ export function Layers({ state, setState, render }: { state: Walk; setState: (ne
     else navigate(parentOf(top.pathname), { replace: true })
   }
   const release = (speed: number) => {
-    const p = swipe.get()
-    const back = p + project(speed) > 0.5
-    // One swipe goes back once, however its spring ends.
-    let gone = false
+    const back = swipe.get() + project(speed) > 0.5
     steady(420)
-    const go = () => {
-      if (gone) return
-      gone = true
-      finish()
-    }
-    run.current = animate(swipe, back ? 1 : 0, {
-      type: 'spring',
-      bounce: 0,
-      duration: 0.34,
-      velocity: speed,
-      onUpdate: (v) => back && v > 0.995 && go(),
-      onComplete: () => (back ? go() : setState((w) => ({ ...w, under: null }))),
-    })
+    const [w, front] = [window.innerWidth, box.current?.querySelector(':scope > [data-front]')]
+    const beneath = [...(box.current?.children ?? [])].find((n) => n !== front && n.hasAttribute('data-under'))
+    carry(
+      swipe,
+      back ? 1 : 0,
+      { duration: 0.34, velocity: speed },
+      [
+        { el: front, at: (p) => ({ transform: `translateX(${-DIR * p * w}px)` }) },
+        { el: beneath, at: (p) => ({ transform: `translateX(${DIR * (1 - p) * w}px)` }) },
+      ],
+      () => (back ? finish() : setState((walk) => ({ ...walk, under: null }))),
+    )
   }
   const down = (e: PointerEvent) => {
     if (e.pointerType === 'mouse' || !e.isPrimary || isTab(path) || leaving.current || (e.target as Element).closest(OWN)) return
     // A screen caught on its way goes on from where it is.
+    halt(swipe)
     const moving = swipe.get() > 0
-    if (moving) run.current?.stop()
     touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: swipe.get(), claimed: moving, speed: speedometer() }
   }
   const slide = (e: PointerEvent) => {
@@ -158,6 +160,7 @@ export function Layers({ state, setState, render }: { state: Walk; setState: (ne
   const shown = under ? [under, top] : [top]
   return (
     <div
+      ref={box}
       className="layers"
       onPointerDown={down}
       onPointerMove={slide}

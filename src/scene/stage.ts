@@ -39,6 +39,12 @@ export interface Control {
   scroll(v: number): void
   /** Horizontal place of the subject on screen, -1 to 1. */
   centre(v: number): void
+  /** Size on the page, in its pixels. */
+  size(width: number, height: number): void
+  /** Where a mouse is across the window, -1 to 1. */
+  lean(v: number): void
+  /** A finger came down: full pace again. */
+  touch(): void
   wake(): void
   destroy(): void
 }
@@ -73,8 +79,21 @@ function doves() {
   return g
 }
 
+/** What the scene has to ask of the page. It may live in a worker, so it never touches the page itself. */
+export interface Host {
+  still(): boolean
+  steady(): boolean
+  hidden(): boolean
+  /** Pixels of the screen to one of the page. */
+  sharp: number
+  width: number
+  height: number
+  /** The first picture is there, or the graphics chip was taken away. */
+  show(on: boolean): void
+}
+
 /** Starts the living scene. Throws when the device has no WebGL 2. */
-export async function createStage(canvas: HTMLCanvasElement, still: () => boolean, steady: () => boolean, first: ShotName): Promise<Control> {
+export async function createStage(canvas: HTMLCanvasElement | OffscreenCanvas, { still, steady, hidden, show, ...host }: Host, first: ShotName): Promise<Control> {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'low-power' })
   renderer.toneMapping = NoToneMapping
   renderer.autoClear = false
@@ -142,14 +161,15 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
   if (!still()) now.z += 9
   const orb = { ...sky.get() }
   const flow = { scroll: 0, toScroll: 0, centre: 0, toCentre: 0, lean: 0, toLean: 0 }
-  let ratio = Math.min(window.devicePixelRatio || 1, 1.75)
+  let ratio = Math.min(host.sharp || 1, 1.75)
   let [frame, last, seen, slow, turn] = [0, 0, 0, 0, 0]
   let [dirty, lost, over, mirrored] = [true, false, false, true]
   let shadowKey = ''
+  let [wide, high] = [host.width, host.height]
+  let shown = false
 
   const size = () => {
-    const [w, h] = [Math.max(1, canvas.clientWidth), Math.max(1, canvas.clientHeight)]
-    const [pw, ph] = [Math.round(w * ratio), Math.round(h * ratio)]
+    const [pw, ph] = [Math.max(1, Math.round(wide * ratio)), Math.max(1, Math.round(high * ratio))]
     if (canvas.width === pw && canvas.height === ph) return
     renderer.setPixelRatio(1)
     renderer.setSize(pw, ph, false)
@@ -277,7 +297,7 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
   }
   const draw = (t: number) => {
     frame = 0
-    if (lost || over || document.hidden) return
+    if (lost || over || hidden()) return
     const gap = t - seen
     seen = t
     // The shortest refresh this screen gives: 120 or 60 a second, or 30 while it saves power.
@@ -299,12 +319,9 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
       paint(t, Math.min(t - last, 100) / 1000, calm, held)
       last = t
       dirty = false
-      canvas.style.opacity = '1'
+      if (!shown) show((shown = true))
     } else if (held && every > 1) last = t
     if (!calm || moving()) ask()
-  }
-  const touch = () => {
-    touched = performance.now()
   }
   const ask = () => {
     if (!frame && !over) frame = requestAnimationFrame(draw)
@@ -313,18 +330,15 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
     dirty = true
     ask()
   }
-  const onLost = (e: Event) => {
+  const onLost = (e: { preventDefault(): void }) => {
     e.preventDefault()
     lost = true
-    canvas.style.opacity = '0'
+    show((shown = false))
   }
   const onBack = () => {
     lost = false
     shadowKey = ''
     nudge()
-  }
-  const lean = (e: PointerEvent) => {
-    if (e.pointerType === 'mouse') flow.toLean = (e.clientX / window.innerWidth - 0.5) * 2
   }
 
   // The reflection needs its own versions of the shaders. All are built in the background, so the page never waits.
@@ -333,14 +347,8 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
   renderer.setRenderTarget(null)
   await reflected
   await renderer.compileAsync(scene, camera)
-  if (canvas.isConnected === false) over = true
-  const observer = new ResizeObserver(nudge)
-  observer.observe(canvas)
   canvas.addEventListener('webglcontextlost', onLost)
   canvas.addEventListener('webglcontextrestored', onBack)
-  document.addEventListener('visibilitychange', nudge)
-  window.addEventListener('pointermove', lean, { passive: true })
-  window.addEventListener('pointerdown', touch, { passive: true, capture: true })
   const unsubscribe = sky.subscribe(ask)
   ask()
   return {
@@ -356,17 +364,26 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
       flow.toCentre = v
       ask()
     },
+    size(w, h) {
+      if (w === wide && h === high) return
+      wide = w
+      high = h
+      nudge()
+    },
+    lean(v) {
+      flow.toLean = v
+      ask()
+    },
+    touch() {
+      touched = performance.now()
+    },
     wake: nudge,
     destroy() {
       over = true
       cancelAnimationFrame(frame)
-      observer.disconnect()
       unsubscribe()
       canvas.removeEventListener('webglcontextlost', onLost)
       canvas.removeEventListener('webglcontextrestored', onBack)
-      document.removeEventListener('visibilitychange', nudge)
-      window.removeEventListener('pointermove', lean)
-      window.removeEventListener('pointerdown', touch, { capture: true })
       for (const g of [mosque, floating, halo, cover]) g.dispose()
       for (const target of [shade, mirror]) target.dispose()
       renderer.dispose()

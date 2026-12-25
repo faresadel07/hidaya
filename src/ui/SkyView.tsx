@@ -3,8 +3,9 @@ import { useLocation } from 'react-router-dom'
 import { css, palette, sky, skyAt } from '../lib/sky'
 import { settings } from '../lib/state'
 import { useStore } from '../lib/store'
-import type { Control, ShotName } from '../scene/stage'
-import { isSteady } from './calm'
+import type { ShotName } from '../scene/stage'
+import type { startScene } from '../scene/start'
+import { onSteady, steadyFor } from './calm'
 import { useLook } from './mode'
 import { settle } from './kit'
 import { mood, scrubbing, stageView } from './mood'
@@ -15,10 +16,9 @@ const HELD = { auto: null, light: { alt: 34, evening: false }, night: { alt: -24
 const shotOf = (path: string): ShotName => SHOT[path] ?? 'roof'
 
 export function SkyView() {
-  const canvas = useRef<HTMLCanvasElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const dusk = useRef<HTMLDivElement>(null)
-  const stage = useRef<Control | null>(null)
+  const stage = useRef<Awaited<ReturnType<typeof startScene>> | null>(null)
   const { place, livingSky } = useStore(settings)
   const { at, shade, hidden } = useStore(mood)
   const held = HELD[useLook()]
@@ -66,14 +66,15 @@ export function SkyView() {
 
   useEffect(() => {
     let gone = false
-    const el = canvas.current
+    const el = box.current
     if (!el) return
-    import('../scene/stage')
-      .then(({ createStage }) => (gone ? null : createStage(el, () => calm.current, isSteady, shot.current)))
+    import('../scene/start')
+      .then(({ startScene }) => (gone ? null : startScene(el, { still: () => calm.current, steady: steadyFor, onSteady, first: shot.current })))
       .then((made) => {
         if (!made) return
         if (gone) return made.destroy()
         stage.current = made
+        made.wake()
         made.shot(shot.current)
         made.centre(stageView.get().centre)
       })
@@ -101,7 +102,6 @@ export function SkyView() {
 
   return (
     <div className="sky" ref={box} aria-hidden>
-      <canvas ref={canvas} />
       <div className="shade" ref={dusk} />
       <div className="shade" style={{ opacity: shade }} />
     </div>

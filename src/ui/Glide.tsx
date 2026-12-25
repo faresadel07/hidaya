@@ -1,5 +1,6 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, useVelocity } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, type AriaRole, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from 'react'
+import { openLens, type Lens } from '../glass/lens'
 import { buzz } from '../lib/state'
 import { steady } from './calm'
 import { rubber, speedometer } from './physics'
@@ -80,6 +81,22 @@ export function Glide({ as = 'div', className, index, role, label, style, clear 
       else animate(m, goal[k], k ? quick : { ...spring, ...how })
     })
   }
+  // Where it can, a lens of real glass takes the place of the one below for as long as it is touched. See glass/lens.
+  const glass = useRef<Lens | null>(null)
+  const real = useRef(false)
+  const spot = (i: number) => {
+    const n = options()[i]
+    return n ? { centre: n.offsetLeft + n.offsetWidth / 2, width: n.offsetWidth, top: n.offsetTop, height: n.offsetHeight } : null
+  }
+  useEffect(() => {
+    if (!clear || calm || !box.current) return
+    const made = openLens(box.current)
+    glass.current = made
+    return () => {
+      glass.current = null
+      made?.close()
+    }
+  }, [clear, calm])
   const light = (i: number) => options().forEach((n, k) => n.toggleAttribute('data-over', k === i))
 
   // The copy inside the lens has no box of its own to take its width from.
@@ -89,7 +106,11 @@ export function Glide({ as = 'div', className, index, role, label, style, clear 
     now.current = index
     spread()
     if (touch.current?.held) return
-    place(index, first.current ? 'now' : {})
+    if (real.current && !first.current) {
+      // The glass is on its way there, or, for a change that came from elsewhere, long gone.
+      place(index, box.current?.hasAttribute('data-glass') ? 'now' : {})
+      if (box.current?.hasAttribute('data-glass')) glass.current?.drop(spot(index), 0)
+    } else place(index, first.current ? 'now' : {})
     first.current = false
     // The options are measured from the page, not from props.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -176,6 +197,13 @@ export function Glide({ as = 'div', className, index, role, label, style, clear 
     d.held = true
     steady(300)
     finger.current = follow(d.x)
+    const goal = spot(d.over)
+    real.current = !!goal && !!glass.current?.ready()
+    if (real.current && goal) {
+      const from = index < 0 ? goal : { centre: centre.get(), width: width.get(), top: top.get(), height: height.get() }
+      glass.current!.hold(finger.current, goal, from, index >= 0)
+      return
+    }
     if (index < 0) {
       place(d.over, 'now')
       animate(shown, 1, { duration: 0.12 })
@@ -187,11 +215,19 @@ export function Glide({ as = 'div', className, index, role, label, style, clear 
     box.current?.toggleAttribute('data-lift', true)
     light(d.over)
   }
-  const drop = () => {
+  /** The finger has left. `to` is where the lens belongs now. */
+  const drop = (to: number, velocity = 0) => {
     window.clearTimeout(touch.current?.hold)
+    const held = touch.current?.held
     touch.current = null
     gap.stop()
     steady(560)
+    if (real.current && held) {
+      glass.current?.drop(index < 0 ? null : spot(to), velocity)
+      // Under the glass the plain lens is already there, for when it goes.
+      if (index >= 0) place(to, 'now')
+      return
+    }
     animate(lift, 0, spring)
     if (index < 0) animate(shown, 0, { duration: 0.2 })
     box.current?.toggleAttribute('data-lift', false)
@@ -227,10 +263,15 @@ export function Glide({ as = 'div', className, index, role, label, style, clear 
         meter.current.add(e.clientX)
         hold()
         finger.current = follow(e.clientX)
-        centre.set(finger.current + gap.get())
         const over = under(e.clientX, e.clientY)
+        if (real.current) glass.current?.move(finger.current, spot(over))
+        else centre.set(finger.current + gap.get())
         if (over === d.over) return
         d.over = over
+        if (real.current) {
+          if (over >= 0) buzz(4)
+          return
+        }
         light(over)
         if (index < 0) animate(shown, over < 0 ? 0 : 1, { duration: 0.12 })
         const n = options()[over]
@@ -244,10 +285,10 @@ export function Glide({ as = 'div', className, index, role, label, style, clear 
         const d = touch.current
         if (!d || e.pointerId !== d.id) return
         const n = options()[d.over]
-        drop()
+        drop(d.over, d.moved ? meter.current.read() : 0)
         const finger = e.pointerType !== 'mouse'
         // The lens is already on its way there.
-        if (index >= 0) place(d.over, d.moved ? { velocity: meter.current.read() } : {})
+        if (index >= 0 && !real.current) place(d.over, d.moved ? { velocity: meter.current.read() } : {})
         if (d.moved || finger) swallow.current = performance.now() + 350
         const take = n && (!d.moved || d.over !== index) ? n : null
         // A finger chooses as it leaves, below. Safari takes the lens that appears under it for a hover and would keep the click for a second tap.
@@ -264,7 +305,9 @@ export function Glide({ as = 'div', className, index, role, label, style, clear 
           if (touch.current) return
           light(-1)
           // A choice that was not taken returns to the one in force.
-          if (index >= 0 && now.current !== d.over) place(now.current, {})
+          if (index < 0 || now.current === d.over) return
+          if (real.current) glass.current?.drop(spot(now.current), 0)
+          place(now.current, real.current ? 'now' : {})
         }, 260)
       }}
       onTouchEnd={(e: TouchEvent) => {
@@ -277,9 +320,9 @@ export function Glide({ as = 'div', className, index, role, label, style, clear 
       onPointerCancel={() => {
         chosen.current = null
         if (!touch.current) return
-        drop()
+        drop(index)
         light(-1)
-        place(index, {})
+        if (!real.current) place(index, {})
       }}
       onClickCapture={(e: MouseEvent) => {
         if (!e.nativeEvent.isTrusted || performance.now() > swallow.current) return
