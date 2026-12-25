@@ -22,11 +22,13 @@ final class Tap: XCTestCase {
     shot("menu"); _ = press("Share"); sleep(2); shot("share")
     if !any(s, "Add to Home Screen").exists { if any(s, "View More").exists { _ = press("View More") } else { s.swipeUp() }; sleep(1) }
     if !any(s, "Add to Home Screen").exists { s.swipeUp(); sleep(1) }
-    _ = press("Add to Home Screen"); shot("adding"); _ = press("Add")
+    _ = press("Add to Home Screen"); sleep(10); shot("adding")
+    let add = s.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.126))
+    add.tap(); sleep(4); if any(s, "Open as Web App").exists { add.tap(); sleep(4) }
     sleep(2); shot("home")
     let icon = h.icons["هداية"].firstMatch
     guard icon.waitForExistence(timeout: 8) else { print("TAP no icon"); return }
-    if !icon.isHittable { XCUIDevice.shared.press(.home); sleep(2) }
+    shot("springboard"); if !icon.isHittable { XCUIDevice.shared.press(.home); sleep(2) }
     icon.tap(); sleep(6); shot("app6s"); sleep(20); shot("app")
     for (i, dx) in [0.37, 0.61, 0.17].enumerated() { h.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.93)).tap(); sleep(5); shot("tab\(i)") }
     h.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.1)).tap(); sleep(3); shot("top")
