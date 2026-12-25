@@ -161,7 +161,7 @@ function Player({ set }: { set: DhikrSet }) {
       {d && (
         <div className="count">
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <button className="chip" onClick={() => setSource(true)}><Info size={16} /> <span className="clip">{d.takhrij.replace(/^(رواه|Narrated by) /, '').split('،')[0]}</span></button>
+            <button className="chip" onClick={() => setSource(true)}><Info size={16} /> <span className="clip">{d.takhrij.replace(/^(رواه|Narrated by) /, '').split(/[،,]/)[0]}</span></button>
             <button className="chip" onClick={() => openGift(ref)}><Send size={15} className="flip" />{t(' إرسال')}</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>

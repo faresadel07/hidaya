@@ -251,8 +251,15 @@ export function Glide({ as = 'div', className, index, role, label, style, clear 
         if (d.moved || finger) swallow.current = performance.now() + 350
         const take = n && (!d.moved || d.over !== index) ? n : null
         // A finger chooses as it leaves, below. Safari takes the lens that appears under it for a hover and would keep the click for a second tap.
-        if (finger) chosen.current = take
-        else if (d.moved) take?.click()
+        if (finger) {
+          chosen.current = take
+          // Should the finger have left before this was known, the choice is still made.
+          window.setTimeout(() => {
+            if (!take || chosen.current !== take) return
+            chosen.current = null
+            take.click()
+          }, 80)
+        } else if (d.moved) take?.click()
         window.setTimeout(() => {
           if (touch.current) return
           light(-1)
