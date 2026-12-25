@@ -16,7 +16,11 @@ export interface Friend {
   streak: Streak
   unread: number
   last: { ref: string; mine: boolean; at: string } | null
+  /** Changes whenever anything between the two does. */
+  version: string
 }
+/** Gifts shown at a time. */
+export const PAGE = 20
 export interface Message {
   id: string
   mine: boolean
@@ -29,6 +33,8 @@ export interface State {
   me: Me
   friends: Friend[]
   pushKey: string | null
+  /** Sent back when asking for news. The same stamp means nothing changed. */
+  stamp: string
 }
 export type ErrorCode =
   | 'unauthorized'

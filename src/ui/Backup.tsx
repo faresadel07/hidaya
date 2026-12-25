@@ -62,7 +62,7 @@ export function BackupRows() {
           {found?.data.reading && <li className="row"><span className="grow"><b>{t('موضع القراءة')}</b></span><span className="end num">{t('صفحة {0}', num(found.data.reading.page))}</span></li>}
           <li className="row"><span className="grow"><b>{t('المحفوظات')}</b></span><span className="end num">{saved ? count(saved, 'محفوظة واحدة', 'محفوظتان', 'محفوظات', 'محفوظة') : num(0)}</span></li>
         </ul>
-        <p className="muted">{t('تُضاف المحفوظات إلى ما عندك، ويحل الباقي محل ما على هذا الهاتف. حساب الصحبة له رمز استعادة خاص به.')}</p>
+        <p className="muted">{t('تُضاف المحفوظات إلى ما عندك، ويحل الباقي محل ما على هذا الهاتف. وصحبتك تعود حين تدخل بحساب Google.')}</p>
         <button className="btn block" onClick={restore}>{t('استعد الآن')}</button>
         <button className="btn soft block" onClick={() => setOpen(false)}>{t('إلغاء')}</button>
       </Sheet>

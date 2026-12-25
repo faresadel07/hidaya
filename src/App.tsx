@@ -4,7 +4,7 @@ import { Route, Routes, useLocation, useNavigate, useNavigationType, type Locati
 import { loadLayout, loadText } from './lib/quran'
 import { audio } from './lib/audio'
 import { keepStorage } from './lib/backup'
-import { keepFresh } from './lib/social'
+import { comeBack, keepFresh } from './lib/social'
 import { keepWhile } from './lib/update'
 import { useStore } from './lib/store'
 import { GiftSheet, Spark } from './ui/GiftSheet'
@@ -43,6 +43,8 @@ const Settings = later(() => import('./screens/Settings'))
 const Install = later(() => import('./screens/Install'))
 const About = later(() => import('./screens/About'))
 const Lost = later(() => import('./screens/Lost'))
+
+comeBack()
 
 // A new version waits for the recitation to end.
 keepWhile(() => audio.get().playing || audio.get().loading)
@@ -125,7 +127,7 @@ export default function App() {
   const corner = useTransform(pushed, (p) => p * 34)
 
   const social = path.startsWith('/friends')
-  useEffect(() => keepFresh(social ? 12 : 60), [social])
+  useEffect(() => keepFresh(social ? 8 : 60), [social])
   useEffect(() => {
     // The mushaf first, so its tab opens on the page itself at once.
     const t = window.setTimeout(() => {

@@ -34,3 +34,6 @@ pdfrender.mjs
 .local-db/
 .env*
 .vercel
+
+# Keys
+*firebase-adminsdk*.json
