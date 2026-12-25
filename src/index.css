@@ -451,7 +451,8 @@ nav.glide, .acts.glide, .tools-bar.glide { touch-action: none; }
 @media (orientation: landscape) and (max-height: 500px) {
   .session { display: grid; grid-template: auto auto 1fr / 1fr 300px; max-width: 980px; padding-bottom: max(var(--bottom), 10px); }
   .session > .segments, .session > .bar { grid-column: 1 / -1; }
-  .session .count { align-content: center; padding-top: 0; }
+  .session .count { grid-template-columns: minmax(0, 1fr); align-content: center; padding-top: 0; }
+  .session .count .clip { max-width: 200px; }
 }
 
 /* ---------- friends ---------- */
