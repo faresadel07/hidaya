@@ -12,6 +12,6 @@ for (const [n, u] of [['home', '/'], ['page', '/mushaf/50'], ['quran', '/mushaf'
   console.log(n, p.url(), JSON.stringify((await p.innerText('body')).slice(0, 220)))
 }
 const css = await p.evaluate(async () => (await Promise.all([...document.querySelectorAll('link[rel=stylesheet]')].map((l) => fetch(l.href).then((r) => r.text())))).join(''))
-console.log('new css', css.includes('data-names'), 'now in Amman', new Date().toLocaleTimeString('en', { timeZone: 'Asia/Amman' }))
+console.log('new css', css.includes('glass-lens'), 'now in Amman', new Date().toLocaleTimeString('en', { timeZone: 'Asia/Amman' }))
 console.log('problems', bad.length, bad.join(' | '))
 await b.close()
