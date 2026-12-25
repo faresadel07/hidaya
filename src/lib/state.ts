@@ -31,6 +31,8 @@ export interface Settings extends PrayerOptions {
   lang: Lang
   /** The sky on the first screen has been moved once, so its hint can go. */
   skyTried: boolean
+  /** Marks settings saved since the light look became the first one. */
+  edition: number
 }
 const isPlace = (v: unknown): v is Place =>
   isRecord(v) && typeof v.name === 'string' && typeof v.country === 'string' && Number.isFinite(v.lat) && Number.isFinite(v.lng) && isTimeZone(v.tz)
@@ -51,12 +53,13 @@ export const settings = createSaved<Settings>(
     dhikrSize: 26,
     haptics: true,
     livingSky: true,
-    mode: 'auto',
+    mode: 'light',
     comfortAtNight: false,
     warmth: 0.45,
     dim: 0,
     lang: 'ar',
     skyTried: false,
+    edition: 2,
   },
   (v): v is Settings =>
     isRecord(v) &&
@@ -76,11 +79,26 @@ export const settings = createSaved<Settings>(
     MODES.includes(v.mode) &&
     typeof v.comfortAtNight === 'boolean' &&
     typeof v.skyTried === 'boolean' &&
+    typeof v.edition === 'number' &&
     isShare(v.warmth) &&
     isShare(v.dim) &&
     (v.lang === 'ar' || v.lang === 'en'),
 )
 export const change = (patch: Partial<Settings>) => settings.set((s) => ({ ...s, ...patch }))
+
+/**
+ * The look used to start as automatic, and any other change saved it unseen. Such settings move to the light look
+ * once. Whoever asked for the warm night had chosen the automatic look, so it stays.
+ */
+export function startLight() {
+  try {
+    const old: unknown = JSON.parse(localStorage.getItem('hidaya2:settings') ?? 'null')
+    if (!isRecord(old) || 'edition' in old) return
+    settings.set((s) => ({ ...s, mode: s.mode === 'auto' && !s.comfortAtNight ? 'light' : s.mode }))
+  } catch {
+    /* Storage is blocked or damaged: the defaults are in force. */
+  }
+}
 
 /**
  * Finds the device once, on request, and names it from the bundled city list.

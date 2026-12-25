@@ -13,9 +13,10 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { registerSW } from 'virtual:pwa-register'
 import { loadLanguage } from './lib/i18n'
-import { dropOldStorage, settings } from './lib/state'
+import { dropOldStorage, settings, startLight } from './lib/state'
 
 dropOldStorage()
+startLight()
 registerSW({ immediate: true })
 document.documentElement.dataset.mode = settings.get().mode
 
