@@ -14,5 +14,5 @@ await p.evaluate(() => void navigator.serviceWorker.getRegistration().then((r) =
 for (let i = 0; i < 5; i++) { await p.getByRole('button', { name: 'إزالة من المحفوظات' }).first().click(); await wait(500); for (let j = 0; j < 7; j++) { if (!(await p.locator('.island').innerText()).includes('تراجع')) covered++; await wait(200) } }
 ok('the undo is never covered', covered === 0, covered); await p.getByRole('button', { name: 'حدّث' }).waitFor({ timeout: 25000 })
 ok('reading is not interrupted', loads === 0, loads); const n = p.locator('.island'); console.log('  notice', (await n.innerText().catch(() => 'none')).replace(/\n/g, ' ')); await p.screenshot({ path: 'shots/notice.png' })
-await p.getByRole('button', { name: 'حدّث' }).click().catch((e) => ok('update button', false, e.message.split('\n')[0])); await wait(5000); ok('updates on tap', loads === 1 && (await ver()) === '٢.٨.٠', loads + ' ' + (await ver())); ok('same page', p.url().endsWith('/mushaf/50'), p.url())
+await p.getByRole('button', { name: 'حدّث' }).click().catch((e) => ok('update button', false, e.message.split('\n')[0])); await wait(5000); ok('updates on tap', loads === 1 && (await ver()) === '٢.٨.٠', loads + ' ' + (await ver())); ok('same page', p.url().endsWith('/saved'), p.url())
 process.exit()
