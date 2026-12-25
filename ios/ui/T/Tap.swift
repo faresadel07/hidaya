@@ -75,6 +75,8 @@ final class dhikr: Base {
     print("TAP start " + c())
     for (i, d) in [(0.5, 0.35), (0.1, 0.3), (0.9, 0.5), (0.15, 0.75), (0.5, 0.2)].enumerated() { s.coordinate(withNormalizedOffset: CGVector(dx: d.0, dy: d.1)).tap(); sleep(1); print("TAP \(i + 1) " + c()) }
     let m = s.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)); m.doubleTap(); sleep(1); print("TAP double +2 " + c())
+    s.webViews.firstMatch.tap(withNumberOfTaps: 10, numberOfTouches: 1); sleep(2); print("TAP ten +10 " + c())
+    for _ in 0..<5 { m.tap() }; sleep(1); print("TAP five +5 " + c())
     m.press(forDuration: 1.2); sleep(1); print("TAP held +0 " + c()); shot("b")
     m.press(forDuration: 0.05, thenDragTo: s.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))); sleep(1); print("TAP dragged +0 " + c()); shot("c")
     print("TAP done")

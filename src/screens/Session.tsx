@@ -120,7 +120,7 @@ function Player({ set }: { set: DhikrSet }) {
       {...area}
       onClickCapture={(e) => {
         // A run of taps that goes on past the last dhikr must not press what appears under the finger.
-        if (!end || !resting()) return
+        if (!end || !resting(e.timeStamp)) return
         e.preventDefault()
         e.stopPropagation()
       }}
