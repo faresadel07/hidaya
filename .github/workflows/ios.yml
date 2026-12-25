@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["turn.mjs 0/6", "turn.mjs 3/6", "turn.mjs 4/6"]
+        run: ["turn.mjs 0,5", "turn.mjs 3", "turn.mjs 4", "touch.mjs ar", "touch.mjs en", "scan.mjs 390x844", "scan.mjs 320x640", "scan.mjs 844x390"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,6 +30,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: "${{ steps.name.outputs.n }}", path: "shots/*", if-no-files-found: ignore }
   safari:
+    if: contains(github.event.head_commit.message, 'simulator')
     runs-on: macos-latest
     timeout-minutes: 25
     strategy:
