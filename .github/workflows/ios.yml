@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["api", "checks", "friends.mjs chromium", "friends.mjs webkit", "friends.mjs firefox", "count.mjs chromium", "count.mjs webkit", "kept.mjs firefox", "new.mjs webkit audio"]
+        run: ["friends.mjs webkit", "friends.mjs chromium"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

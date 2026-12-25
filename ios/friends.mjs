@@ -50,8 +50,8 @@ await until('lantern lit for both', async () => /سلسلتكما (?!بعد)/.te
 await press(A.p.getByRole('button', { name: /أذكار/ }).last()); await until('three', async () => (await A.p.locator('.bubble').count()) === 3)
 await press(A.p.locator('.island').getByRole('button', { name: 'تراجع' })); await until('undone', async () => (await A.p.locator('.bubble').count()) === 2)
 // The connection drops in the middle of a talk.
-await A.p.route('**/messages*', (r) => r.abort()); await press(S.p.getByRole('button', { name: 'Ayah of the day' })); await until('a failed load says so', async () => (await A.p.getByRole('alert').count()) > 0)
-await A.p.unroute('**/messages*'); await press(A.p.getByRole('button', { name: 'إعادة المحاولة' })); await until('and trying again brings the gift', async () => (await A.p.locator('.bubble').count()) === 3 && (await A.p.getByRole('alert').count()) === 0)
+await A.p.evaluate(() => { window.real = window.fetch; window.fetch = (u, o) => (String(u).includes('/messages') ? Promise.reject(new TypeError('cut')) : window.real(u, o)) }); await press(S.p.getByRole('button', { name: 'Ayah of the day' })); await until('a failed load says so', async () => (await A.p.getByRole('alert').count()) > 0)
+await A.p.evaluate(() => { window.fetch = window.real }); await press(A.p.getByRole('button', { name: 'إعادة المحاولة' })); await until('and trying again brings the gift', async () => (await A.p.locator('.bubble').count()) === 3 && (await A.p.getByRole('alert').count()) === 0)
 // Settings: rename, sign out, sign in again.
 await A.p.goto(`${B}/settings`); await press(A.p.getByRole('button', { name: new RegExp(`فارس ${run}`) })); await A.p.getByRole('textbox', { name: 'الاسم' }).fill(`أبو عادل ${run}`); await wait(500); await shot(A.p, '8-edit'); await press(A.p.getByRole('button', { name: 'حفظ', exact: true }))
 await until('the friend sees the new name', async () => (await S.p.locator('h1').last().innerText()).includes(`أبو عادل ${run}`))
