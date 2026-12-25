@@ -1,12 +1,21 @@
 name: Tap
 options: { deploymentTarget: { iOS: "17.0" } }
-settings: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO }
+settings: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual }
 targets:
   Host:
     type: application
     platform: iOS
     sources: [Host]
-    settings: { PRODUCT_BUNDLE_IDENTIFIER: x.host }
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: x.host
+      CODE_SIGN_ENTITLEMENTS: Host/Host.entitlements
+      GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: Host/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
+        CFBundleURLTypes: [{ CFBundleURLName: x, CFBundleURLSchemes: [http, https] }]
   Tap:
     type: bundle.ui-testing
     platform: iOS
