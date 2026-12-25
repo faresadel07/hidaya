@@ -69,4 +69,4 @@ button.round.glass, a.round.glass { border-radius: 50%; corner-shape: round; }
 /* Saved things: each card carries its own way out, clear of the text. */
 .kept, .kept > li { position: relative; }
 .kept .card { padding-bottom: 66px; }
-.kept li > .chip { position: absolute; bottom: 12px; inset-inline: 0; width: fit-content; min-height: 44px; margin-inline: auto; padding: 0 20px; border-radius: 22px; }
+.kept li > .chip { color: var(--ink); position: absolute; bottom: 12px; inset-inline: 0; width: fit-content; min-height: 44px; margin-inline: auto; padding: 0 20px; border-radius: 22px; }
