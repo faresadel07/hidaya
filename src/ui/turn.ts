@@ -15,8 +15,8 @@ const mul = (m: Matrix, n: Matrix): Matrix => [
 const css = (m: Matrix) => `matrix(${m.map((v) => v.toFixed(5)).join()})`
 
 /** Windows on the way up the cylinder, where the print still shows, and over its top, where the back does. */
-const RISE = 3
-const OVER = 5
+const RISE = 2
+const OVER = 7
 /** Width of the window of a strip before it is scaled to its part of the cylinder. */
 const PANE = 40
 
@@ -134,8 +134,12 @@ export function makeTurn(host: Element, front: Element, back: Element | null, bo
       const home: Matrix = [-cos, -sin, -sin, cos, W * cos + grip * sin, W * sin - grip * cos]
       show(flat, map, home, fold - big, big, fold - big, big)
       for (const s of strips) {
+        // Neighbours overlap by a hair, so nothing shines through between them.
         const from = fold + R * s.a
-        show(s, map, home, from, R * (s.b - s.a), fold + R * Math.sin(s.a), R * (Math.sin(s.b) - Math.sin(s.a)), s.shade)
+        const span = R * (s.b - s.a)
+        const size = R * (Math.sin(s.b) - Math.sin(s.a))
+        const more = 1 + 0.7 / Math.max(0.7, Math.abs(size))
+        show(s, map, home, from, span * more, fold + R * Math.sin(s.a), size * more, s.shade)
       }
       const from = fold + Math.PI * R
       show(flap, map, home, from, big, fold, -big)

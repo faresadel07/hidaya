@@ -474,7 +474,7 @@ function Book({ page }: { page: number }) {
     const from = s.dir > 0 ? h.wide : -h.wide
     const at = spine - e.clientX
     const edge = from + (at - from) * reach * reach * (3 - 2 * reach)
-    h.lean = Math.min(0.34, Math.max(-0.34, ((roll.current!.clientHeight / 2 - h.grip) / roll.current!.clientHeight) * 0.36 + (Math.atan2(dy, Math.max(80, Math.abs(dx))) * s.dir) / 2))
+    h.lean = Math.min(0.24, Math.max(-0.24, ((roll.current!.clientHeight / 2 - h.grip) / roll.current!.clientHeight) * 0.3 + (Math.atan2(dy, Math.max(80, Math.abs(dx))) * s.dir) / 2))
     s.edge.jump(Math.min(h.wide, Math.max(s.turn.end, edge)))
     s.turn.set(s.edge.get(), h.lean, h.grip)
   }

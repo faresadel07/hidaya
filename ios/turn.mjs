@@ -36,7 +36,7 @@ const jobs = [
     await p.mouse.move(80, 700); await p.mouse.down(); for (const x of [120, 200, 330]) { await p.mouse.move(x, 690, { steps: 5 }); await w(60) } await shot(1); await p.mouse.move(640, 640, { steps: 8 }); await w(100); await shot(2); await p.mouse.move(1000, 650, { steps: 8 }); await w(100); await shot(3); await p.mouse.up(); await w(1500); await shot(4); ok('open book turns', url() === '/mushaf/53', url())
     await p.mouse.move(1200, 200); await p.mouse.down(); await p.mouse.move(900, 220, { steps: 10 }); await w(100); await shot(5); await p.mouse.move(300, 260, { steps: 10 }); await p.mouse.up(); await w(1500); ok('and back', url() === '/mushaf/51', url())
   }),
-  () => one('ls', { width: 844, height: 390 }, { paper: 'sepia' }, 50, true, async ({ T, w, shot, url }) => { await path(T, w, [[60, 300], [330, 280]]); await w(150); await shot(1); await T('touchMove', 700, 280); await T('touchEnd'); await w(1500); ok('lying phone', url() === '/mushaf/51', url()) }),
+  () => one('ls', { width: 844, height: 390 }, { paper: 'sepia' }, 50, true, async ({ T, w, shot, url }) => { await path(T, w, [[60, 200], [330, 190]]); await w(150); await shot(1); await T('touchMove', 700, 190); await T('touchEnd'); await w(1500); ok('lying phone', url() === '/mushaf/51', url()) }),
 ]
 const only = process.argv[2]
 for (const [i, j] of jobs.entries()) if (!only || only.split(',').includes(String(i))) await j().catch((e) => console.log('FAIL', i, e.message.split('\n')[0]))
