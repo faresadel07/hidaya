@@ -8,7 +8,6 @@
   "auth": {
     "providers": {
       "googleSignIn": {
-        "oAuthBrandDisplayName": "Hidaya",
         "authorizedRedirectUris": [
           "https://hidaya-pearl.vercel.app/api/auth/callback"
         ]
