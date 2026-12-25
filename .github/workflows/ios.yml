@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - if: matrix.run == 'old'
-        run: git checkout b61f1c3 -- src index.html vite.config.ts
+        run: rm -rf src && git checkout b61f1c3 -- src index.html vite.config.ts
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: npm ci && npm run build && (nohup npx vite preview --port 5180 --strictPort > preview.log 2>&1 &)
