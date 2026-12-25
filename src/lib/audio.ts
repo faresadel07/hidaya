@@ -65,6 +65,8 @@ let pending = 0
 let last = 0
 /** Raised with every new file, so that late answers for an older one are dropped. */
 let ticket = 0
+/** The file whose name has been told to the phone since it began to sound. */
+let named = 0
 /** Reciters whose whole surahs could not be reached in this visit. */
 const unreachable = new Set<string>()
 
@@ -79,8 +81,12 @@ function element(): HTMLAudioElement {
   el.addEventListener('playing', () => {
     el.playbackRate = settings.get().rate
     patch({ playing: true, loading: false, error: false })
-    // iPhone only listens to controls that are set once the sound has begun.
-    controls()
+    // iPhone shows the name and listens to the controls surely only when they are set once the sound has begun.
+    const { id } = audio.get()
+    if (named !== ticket && id !== null) {
+      named = ticket
+      announce(id)
+    } else controls()
     position()
   })
   el.addEventListener('waiting', () => patch({ loading: true }))
