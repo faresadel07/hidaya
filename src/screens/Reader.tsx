@@ -1,245 +1,25 @@
-import { EN, t } from '../lib/i18n'
-import { Bookmark, BookText, ChevronRight, Copy, Headphones, Image as ImageIcon, List, Minus, Pause, Play, Plus, Search, SlidersHorizontal, UserPlus } from 'lucide-react'
-import { animate, AnimatePresence, motion, motionValue, type AnimationPlaybackControls, type MotionValue } from 'motion/react'
-import { memo, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { flushSync } from 'react-dom'
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { formatRef, MAX_AYAT } from '../../shared/ref'
+import { ChevronRight, Eye, EyeOff, List, Pause, Play, Search, SlidersHorizontal, X } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { audio, listening, player$ } from '../lib/audio'
-import { ayahLabel } from '../lib/content'
-import { num } from '../lib/format'
-import { pageFont, type Ink, type PageFont } from '../lib/glyphs'
-import { firstOnPage, isPage, juzOf, loadLayout, loadText, PAGES, pageOf, placeOf, SURAHS, surahName, surahTitle, type Line } from '../lib/quran'
-import { social } from '../lib/social'
-import { bookmarks, buzz, reading, settings, toggleBookmark } from '../lib/state'
+import type { Ink } from '../lib/glyphs'
+import { t } from '../lib/i18n'
+import { AYAT, firstOnPage, isPage, loadLayout, loadText, PAGES, pageOf } from '../lib/quran'
+import { reading, settings } from '../lib/state'
 import { useSelect, useStore } from '../lib/store'
-import { Avatar } from '../ui/bits'
-import { steady } from '../ui/calm'
-import { speedometer } from '../ui/physics'
-import { makeTurn, type Turn } from '../ui/turn'
 import { Glide } from '../ui/Glide'
-import { IndexSheet } from '../ui/IndexSheet'
-import { chrome, Front, isTab, trail, useBack } from '../ui/nav'
-import { byNeed, copyRef, give, useShareImage } from '../ui/give'
 import { useData, useMedia } from '../ui/hooks'
-import { ReaderSheet } from '../ui/ReaderSheet'
+import { IndexSheet } from '../ui/IndexSheet'
 import { useLook } from '../ui/mode'
 import { useMood } from '../ui/mood'
+import { AyahMenu } from '../ui/mushaf/AyahMenu'
+import { Leaf, Waiting } from '../ui/mushaf/Leaf'
+import { useMarking, type Selection } from '../ui/mushaf/useMarking'
+import { useTurning } from '../ui/mushaf/useTurning'
+import { chrome, Front, isTab, trail, useBack } from '../ui/nav'
+import { ReaderSheet } from '../ui/ReaderSheet'
 import { TafsirSheet } from '../ui/TafsirSheet'
-
-interface Selection {
-  from: number
-  to: number
-  /** Where the finger was, for the menu to grow from. */
-  x: number
-  top: number
-  bottom: number
-  /** The finger is still choosing, so the menu waits. */
-  busy?: boolean
-}
-
-const Star = () => (
-  <svg width="1.1em" height="1.1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden>
-    <rect x="5" y="5" width="14" height="14" />
-    <rect x="5" y="5" width="14" height="14" transform="rotate(45 12 12)" />
-  </svg>
-)
-
-/** The shape of a page while it is on its way, so the paper is never blank. */
-const Waiting = () => (
-  <div className="waiting" role="status">
-    <span className="sr">{t('تُفتح الصفحة')}</span>
-    {Array.from({ length: 13 }, (_, i) => <i key={i} />)}
-  </div>
-)
-
-interface LeafProps {
-  page: number
-  lines: Line[]
-  text: string[] | null
-  ink: Ink
-  tajweed: boolean
-  from: number
-  to: number
-  playing: number
-}
-const Leaf = memo(function Leaf({ page, lines, text, ink, tajweed, from, to, playing }: LeafProps) {
-  const [state, setState] = useState<{ font: PageFont; ok: boolean } | null>(null)
-  // A page is never left empty: when its font is slow to come, the words show in the bundled typeface until it does.
-  const [late, setLate] = useState(false)
-  useEffect(() => {
-    let live = true
-    const wait = window.setTimeout(() => setLate(true), 450)
-    const load = () => {
-      const { font, ready } = pageFont(page, ink, tajweed)
-      ready.then(
-        () => {
-          if (!live) return
-          window.removeEventListener('online', load)
-          setState({ font, ok: true })
-        },
-        () => live && setState({ font, ok: false }),
-      )
-    }
-    load()
-    window.addEventListener('online', load)
-    return () => {
-      live = false
-      window.removeEventListener('online', load)
-      window.clearTimeout(wait)
-    }
-  }, [page, ink, tajweed])
-
-  const first = firstOnPage(page)
-  const last = page < PAGES ? firstOnPage(page + 1) - 1 : 6236
-  const names = [...new Set([placeOf(first).surah, ...SURAHS.filter((s) => s.page === page)])].map(surahName)
-  const seen = new Set<number>()
-  const mark = (id: number) => (id >= from && id <= to ? 'sel' : id === playing ? 'now' : undefined)
-  const label = (id: number) => {
-    const { ayah } = placeOf(id)
-    return t('الآية {0}{1}', num(ayah), text ? `: ${text[id - 1]}` : '')
-  }
-  const button = (id: number) => (seen.has(id) ? { 'aria-hidden': true } : (seen.add(id), { role: 'button', tabIndex: 0, 'aria-label': label(id) }))
-
-  return (
-    <section className="leaf" aria-label={t('صفحة {0}', num(page))}>
-      <div className="running">
-        <span>{names.map((n) => (EN ? n : t('سورة {0}', n))).slice(-2).join(t('، '))}</span>
-        <span>{t('الجزء {0}', num(juzOf(first)))}</span>
-      </div>
-      <div className="lines">
-        {!state && late && !text && <Waiting />}
-        {state?.ok || (!state && !(late && text)) ? (
-          <div
-            className={state?.font.darkInk ? 'fit inverted' : 'fit'}
-            style={{ fontFamily: state?.font.family, fontPalette: state?.font.palette, opacity: state ? 1 : 0, transition: 'opacity .25s' } as CSSProperties}
-          >
-            {lines.map((line, i) => {
-              if (typeof line === 'string') {
-                if (line === 'b') return <div key={i} className="line basmala">{text?.[0]}</div>
-                const n = Number(line.slice(1))
-                return (
-                  <h2 key={i} className="line head" aria-label={surahTitle(SURAHS[n - 1])}>
-                    <Star />
-                    <b aria-hidden>{String(n).padStart(3, '0')}surah</b>
-                    <Star />
-                  </h2>
-                )
-              }
-              const parts = []
-              for (let k = 0; k < line.length; k += 2) {
-                const id = line[k] as number
-                parts.push(
-                  <span key={id} data-a={id} className={mark(id)} {...button(id)}>
-                    {line[k + 1]}
-                  </span>,
-                )
-              }
-              return <div key={i} className="line">{parts}</div>
-            })}
-          </div>
-        ) : (
-          // Without the font of the page the same verified words appear in the bundled typeface.
-          <div className="fallback">
-            {text &&
-              Array.from({ length: last - first + 1 }, (_, i) => first + i).map((id) => {
-                const { surah, ayah } = placeOf(id)
-                return (
-                  <span key={id}>
-                    {ayah === 1 && (
-                      <>
-                        <b style={{ display: 'block', fontFamily: 'var(--ui)', fontSize: '.8em' }}>{surahTitle(surah)}</b>
-                        {surah.n !== 1 && surah.n !== 9 && <span style={{ display: 'block' }}>{text[0]}</span>}
-                      </>
-                    )}
-                    <span data-a={id} className={mark(id)} {...button(id)}>
-                      {text[id - 1]} {num(ayah)}
-                    </span>{' '}
-                  </span>
-                )
-              })}
-          </div>
-        )}
-      </div>
-      <span className="folio num">{num(page)}</span>
-    </section>
-  )
-})
-
-function Menu({ sel, change, close, onTafsir }: { sel: Selection; change: (s: Selection) => void; close: () => void; onTafsir: () => void }) {
-  const box = useRef<HTMLDivElement>(null)
-  const state = useStore(social).state
-  const saved = useStore(bookmarks).some((b) => b.id === sel.from)
-  const image = useShareImage()
-  const a = placeOf(sel.from)
-  const b = placeOf(sel.to)
-  const ref = formatRef({ kind: 'ayah', surah: a.surah.n, from: a.ayah, to: b.ayah })
-  const friends = byNeed(state?.friends ?? [])
-
-  // Opens on the side with more room and keeps clear of the edges.
-  const [place, setPlace] = useState<CSSProperties>({ visibility: 'hidden' })
-  const { x, top, bottom } = sel
-  useLayoutEffect(() => {
-    const el = box.current
-    const area = el?.offsetParent
-    if (!el || !area) return
-    const [w, h] = [el.offsetWidth, el.offsetHeight]
-    const above = top - h - 12 > 50
-    // An ayah that fills the page leaves no free side, so the menu settles at the bottom.
-    const y = above ? top - h - 12 : Math.min(bottom + 12, area.clientHeight - h - 60)
-    const left = Math.min(Math.max(10, x - w / 2), area.clientWidth - w - 10)
-    setPlace({ left, top: Math.max(50, y), transformOrigin: `${x - left}px ${above ? '100%' : '0%'}` })
-  }, [x, top, bottom, friends.length])
-
-  return (
-    <motion.div
-      ref={box}
-      className="liquid pop"
-      role="dialog"
-      aria-label={ayahLabel(a.surah.n, a.ayah, b.ayah)}
-      style={place}
-      initial={{ opacity: 0, scale: 0.5 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.7, transition: { duration: 0.14 } }}
-      transition={{ type: 'spring', bounce: 0.2, duration: 0.38 }}
-    >
-      <div className="head">
-        <span>{ayahLabel(a.surah.n, a.ayah, b.ayah)}</span>
-        <span className="range">
-          <button onClick={() => change({ ...sel, to: sel.to - 1 })} disabled={sel.to === sel.from} aria-label={t('آية أقل')}><Minus size={18} /></button>
-          <button onClick={() => change({ ...sel, to: sel.to + 1 })} disabled={b.ayah >= a.surah.ayat || sel.to - sel.from + 1 >= MAX_AYAT} aria-label={t('أضف الآية التالية')}><Plus size={18} /></button>
-        </span>
-      </div>
-      <div className="people">
-        {friends.map((f) => (
-          <button
-            key={f.id}
-            aria-label={t('أرسل إلى {0}', f.name)}
-            onClick={(e) => {
-              const from = e.currentTarget.querySelector('.avatar')?.getBoundingClientRect()
-              void give(ref, [f], from)
-              close()
-            }}
-          >
-            <Avatar name={f.name} hue={f.hue} size={50} ring={f.streak.mine ? 'done' : 'waiting'} />
-            <span className="name">{f.name}</span>
-          </button>
-        ))}
-        <Link to="/friends" aria-label={t('دعوة صاحب')}>
-          <span className="avatar" style={{ width: 50, height: 50, background: 'var(--fill)' }}><UserPlus size={21} /></span>
-          <span className="name">{friends.length ? t('دعوة') : t('ادعُ صاحبا')}</span>
-        </Link>
-      </div>
-      <Glide className="acts" index={-1} role="group" label={t('خيارات')}>
-        <button data-g onClick={() => { player$.play(sel.from, sel.to > sel.from ? sel.to : a.surah.first + a.surah.ayat - 1); close() }}><Headphones size={21} />{t('استماع')}</button>
-        <button data-g onClick={onTafsir}><BookText size={21} />{t('تفسير')}</button>
-        <button data-g onClick={() => toggleBookmark(sel.from)} aria-pressed={saved}><Bookmark size={21} fill={saved ? 'currentColor' : 'none'} />{saved ? t('محفوظة') : t('حفظ')}</button>
-        <button data-g onClick={() => void image.run(ref)} disabled={image.busy}><ImageIcon size={21} />{t('صورة')}</button>
-        <button data-g onClick={() => { void copyRef(ref); close() }}><Copy size={20} />{t('نسخ')}</button>
-      </Glide>
-    </motion.div>
-  )
-}
 
 function Book({ page }: { page: number }) {
   const navigate = useNavigate()
@@ -267,11 +47,26 @@ function Book({ page }: { page: number }) {
   const spreads = Math.ceil(PAGES / per)
   const target = Math.floor((page - 1) / per)
   const roll = useRef<HTMLDivElement>(null)
-  const [at, setAt] = useState(target)
-  const atRef = useRef(target)
   const [sel, setSel] = useState<Selection | null>(null)
   const [tafsir, setTafsir] = useState<[number, number] | null>(null)
   const [sheet, setSheet] = useState<'options' | 'index' | 'search' | null>(null)
+
+  // Memorising: every ayah is hidden until it is tapped or asked for.
+  const [seen, setSeen] = useState<ReadonlySet<number> | null>(null)
+  const uncover = (id: number) =>
+    setSeen((was) => {
+      const now = new Set(was)
+      if (!now.delete(id)) now.add(id)
+      return now
+    })
+  /** The first hidden ayah of the pages on show, or null when all are uncovered. */
+  const nextHidden = () => {
+    if (!seen) return null
+    const start = firstOnPage(at * per + 1)
+    const end = at * per + per < PAGES ? firstOnPage(at * per + per + 1) - 1 : AYAT
+    for (let id = start; id <= end; id++) if (!seen.has(id)) return id
+    return null
+  }
 
   // A linked ayah glows for a moment so the eye finds it.
   const linked = Number(query.get('ayah')) || 0
@@ -295,6 +90,7 @@ function Book({ page }: { page: number }) {
   // Reading takes the whole screen: the bars leave, and every line glides to its new place.
   const before = useRef<Map<Element, DOMRect> | null>(null)
   const parts = () => [...(roll.current?.querySelectorAll('.spread:not([inert]) :is(.line, .folio)') ?? [])]
+  const unmark = useCallback(() => setSel(null), [])
   const showBars = useCallback((on: boolean) => {
     if (chrome.get() === on) return
     before.current = new Map(parts().map((n) => [n, n.getBoundingClientRect()]))
@@ -317,186 +113,10 @@ function Book({ page }: { page: number }) {
   }, [bars])
   useEffect(() => () => chrome.set(true), [])
 
+  const ready = !!layout.data
   const go = useCallback((to: number) => navigate(`/mushaf/${Math.min(PAGES, Math.max(1, to))}`, { replace: true }), [navigate])
 
-  // The page follows the address; `atRef` tells our own moves from outside ones.
-  const count = useRef(spreads)
-  const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  /** The sheet in the hand or on its way down. `dir` is 1 for the page after and -1 for the page before. */
-  const sheetOf = useRef<{ dir: 1 | -1; turn: Turn; edge: MotionValue<number>; run?: AnimationPlaybackControls; undo: () => void } | null>(null)
-
-  const lift = (dir: 1 | -1) => {
-    const el = roll.current
-    const i = atRef.current
-    const spread = (k: number) => el?.querySelector<HTMLElement>(`[data-spread="${k}"]`) ?? null
-    const [here, there] = [spread(i), spread(i + dir)]
-    if (!el || !here || !there) return null
-    setSel(null)
-    // One page turns away whole. Of an open book the left page turns, and the next one is printed on its back.
-    const [first, second] = dir > 0 ? [here, there] : [there, here]
-    const front = two ? first.lastElementChild! : first
-    const back = two ? second.firstElementChild : null
-    const [a, b] = [front.getBoundingClientRect(), el.getBoundingClientRect()]
-    const turn = makeTurn(el, front, back, { left: a.left - b.left, top: a.top - b.top, width: a.width, height: a.height })
-    // What the sheet stands for is hidden, and the page it uncovers lies right below.
-    const hidden = (two ? (dir > 0 ? here.lastElementChild : here.firstElementChild) : dir > 0 ? here : null) as HTMLElement | null
-    if (hidden) hidden.style.visibility = 'hidden'
-    there.style.zIndex = '2'
-    return {
-      turn,
-      undo: () => {
-        turn.remove()
-        if (hidden) hidden.style.visibility = ''
-        there.style.zIndex = ''
-      },
-    }
-  }
-  /** Takes the sheet by its edge; `height` is where along the page. */
-  const take = (dir: 1 | -1) => {
-    land()
-    const up = lift(dir)
-    if (!up) return null
-    const wide = roll.current!.querySelector<HTMLElement>('.turning .sheet-of')!.offsetWidth
-    const edge = motionValue(dir > 0 ? wide : up.turn.end)
-    return (sheetOf.current = { dir, edge, ...up })
-  }
-  /** The sheet has arrived on the other side, or is back where it was. */
-  const settle = (turned: boolean, byHand: boolean) => {
-    const s = sheetOf.current
-    if (!s) return
-    s.run?.stop()
-    if (!turned) {
-      sheetOf.current = null
-      s.undo()
-      return
-    }
-    const i = atRef.current + s.dir
-    atRef.current = i
-    flushSync(() => setAt(i))
-    sheetOf.current = null
-    s.undo()
-    go(i * per + 1)
-    // Turning a page by hand means reading has begun.
-    if (byHand && window.matchMedia('(hover: none)').matches) showBars(false)
-  }
-  const goal = useRef<{ turned: boolean; byHand: boolean } | null>(null)
-  /** A sheet still falling lies down at once when the next one is taken. */
-  const land = () => {
-    const g = goal.current
-    goal.current = null
-    if (sheetOf.current) settle(g?.turned ?? false, g?.byHand ?? false)
-  }
-  const fall = (turned: boolean, byHand: boolean, lean: number, grip: number, speed: number, duration: number) => {
-    const s = sheetOf.current
-    if (!s) return
-    goal.current = { turned, byHand }
-    const wide = roll.current!.querySelector<HTMLElement>('.turning .sheet-of')!.offsetWidth
-    const to = turned === s.dir > 0 ? s.turn.end : wide
-    const draw = (v: number) => {
-      steady(300)
-      s.turn.set(Math.min(wide, v), lean, grip)
-    }
-    draw(s.edge.get())
-    s.run = animate(s.edge, to, {
-      type: 'spring',
-      bounce: 0,
-      duration,
-      velocity: speed,
-      restDelta: 0.5,
-      onUpdate: draw,
-      onComplete: () => sheetOf.current === s && land(),
-    })
-  }
-  const place = (i: number) => {
-    atRef.current = i
-    setAt(i)
-    setSel(null)
-  }
-
-  // An address from outside: the page beside turns by itself, a far one is simply there.
-  const outside = useEffectEvent((to: number) => {
-    const dir = to - atRef.current
-    if (Math.abs(dir) !== 1 || still() || !front) {
-      land()
-      return place(to)
-    }
-    if (!take(dir as 1 | -1)) return place(to)
-    fall(true, false, -0.12, (roll.current?.clientHeight ?? 700) * 0.8, 0, 0.85)
-  })
-  useEffect(() => {
-    if (target !== atRef.current) outside(target)
-  }, [target, per])
-  // Turning the device in the hand changes what a spread is.
-  useLayoutEffect(() => {
-    if (count.current === spreads) return
-    count.current = spreads
-    sheetOf.current?.run?.stop()
-    sheetOf.current?.undo()
-    sheetOf.current = goal.current = null
-    atRef.current = target
-    setAt(target)
-  }, [spreads, target])
-  useEffect(() => () => sheetOf.current?.run?.stop(), [])
-
-  // The finger on the paper.
-  const hand = useRef<{ id: number; x: number; y: number; taken: boolean; wide: number; lean: number; grip: number; left: number; speed: ReturnType<typeof speedometer> } | null>(null)
-  const marked = useRef(false)
-  const onDown = (e: PointerEvent) => {
-    if (!e.isPrimary || e.button !== 0 || !layout.data) return
-    const r = roll.current!.getBoundingClientRect()
-    hand.current = { id: e.pointerId, x: e.clientX, y: e.clientY, taken: false, wide: r.width, lean: 0, grip: e.clientY - r.top, left: r.left, speed: speedometer() }
-  }
-  const onMove = (e: PointerEvent) => {
-    const h = hand.current
-    if (!h || h.id !== e.pointerId) return
-    if (marked.current) return void (hand.current = null)
-    const [dx, dy] = [e.clientX - h.x, e.clientY - h.y]
-    if (!h.taken) {
-      if (Math.hypot(dx, dy) < 9) return
-      const dir = dx > 0 ? 1 : -1
-      if (Math.abs(dx) < Math.abs(dy) * 1.15 || atRef.current + dir < 0 || atRef.current + dir >= spreads) return void (hand.current = null)
-      h.taken = true
-      e.currentTarget.setPointerCapture(e.pointerId)
-      if (!still() && !take(dir)) return void (hand.current = null)
-      h.x = e.clientX
-      h.wide = roll.current!.querySelector<HTMLElement>('.turning .sheet-of')?.offsetWidth ?? h.wide
-      h.speed.add(e.clientX)
-      return
-    }
-    h.speed.add(e.clientX)
-    const s = sheetOf.current
-    if (!s) return
-    steady(300)
-    // The free edge catches up with the finger and then stays under it.
-    const spine = h.left + (roll.current!.clientWidth + (two ? 0 : h.wide)) / 2
-    const gone = Math.max(0, s.dir * dx)
-    const reach = Math.min(1, gone / 90)
-    const from = s.dir > 0 ? h.wide : -h.wide
-    const at = spine - e.clientX
-    const edge = from + (at - from) * reach * reach * (3 - 2 * reach)
-    h.lean = Math.min(0.24, Math.max(-0.24, ((roll.current!.clientHeight / 2 - h.grip) / roll.current!.clientHeight) * 0.3 + (Math.atan2(dy, Math.max(80, Math.abs(dx))) * s.dir) / 2))
-    s.edge.jump(Math.min(h.wide, Math.max(s.turn.end, edge)))
-    s.turn.set(s.edge.get(), h.lean, h.grip)
-  }
-  const onUp = (e: PointerEvent) => {
-    const h = hand.current
-    if (!h || h.id !== e.pointerId) return
-    hand.current = null
-    if (!h.taken) return
-    swallow.current = performance.now() + 350
-    const speed = e.type === 'pointercancel' ? 0 : h.speed.read()
-    const s = sheetOf.current
-    if (!s) {
-      const dir = e.clientX > h.x ? 1 : -1
-      if (Math.abs(e.clientX - h.x) > 40 && atRef.current + dir >= 0 && atRef.current + dir < spreads) go((atRef.current + dir) * per + 1)
-      return
-    }
-    // A throw decides by itself; otherwise the sheet falls to the side it is nearer to.
-    const onward = s.dir * speed
-    const gone = s.dir * (e.clientX - h.x)
-    const turned = e.type !== 'pointercancel' && (onward > 260 || (onward > -260 && gone > h.wide * 0.32))
-    fall(turned, true, h.lean, h.grip, -speed, 0.62)
-  }
+  const { at, atRef, sheetOf, swallow, marked, hand } = useTurning({ roll, per, spreads, target, front, ready, go, showBars, unmark })
 
   // Looking up one ayah does not move the reader's place; opening a surah or turning a page does.
   const visiting = linked > 0 && !query.has('read')
@@ -512,106 +132,9 @@ function Book({ page }: { page: number }) {
     if (playing === null || was === null || playing === was) return
     const spreadOf = (id: number) => Math.floor((pageOf(id) - 1) / per)
     if (spreadOf(was) === atRef.current && spreadOf(playing) !== atRef.current) go(pageOf(playing))
-  }, [playing, per, go])
+  }, [playing, per, go, atRef])
 
-  /** Where the marked ayat lie on the page, so the menu stays clear of all of them. */
-  const mark = (from: number, to: number, node: HTMLElement, busy = false) => {
-    const area = roll.current?.parentElement?.getBoundingClientRect()
-    if (!area) return
-    const all = [...(node.closest('.leaf') ?? node).querySelectorAll<HTMLElement>('[data-a]')].filter((n) => Number(n.dataset.a) >= from && Number(n.dataset.a) <= to).map((n) => n.getBoundingClientRect())
-    const r = node.getBoundingClientRect()
-    setSel({
-      from,
-      to,
-      busy,
-      x: r.left - area.left + r.width / 2,
-      top: Math.min(...all.map((b) => b.top)) - area.top,
-      bottom: Math.max(...all.map((b) => b.bottom)) - area.top,
-    })
-  }
-  const select = (node: HTMLElement) => {
-    const id = Number(node.dataset.a)
-    if (!id) return
-    // Tapping the selected ayah again clears it.
-    if (sel && sel.from === id && sel.to === id) return setSel(null)
-    mark(id, id, node)
-  }
-
-  // Hold an ayah, then slide: every ayah the finger passes joins the selection.
-  const marking = useRef(mark)
-  useEffect(() => {
-    marking.current = mark
-  })
-  const swallow = useRef(0)
-  const ready = !!layout.data
-  useEffect(() => {
-    const el = roll.current
-    if (!el || !ready) return
-    let timer = 0
-    let start: { x: number; y: number; id: number; node: HTMLElement } | null = null
-    let range: [number, number] | null = null
-    let last: HTMLElement | null = null
-    const down = (e: TouchEvent) => {
-      window.clearTimeout(timer)
-      range = start = null
-      const node = (e.target as Element).closest<HTMLElement>('[data-a]')
-      if (!node || e.touches.length > 1) return
-      start = { x: e.touches[0].clientX, y: e.touches[0].clientY, id: Number(node.dataset.a), node }
-      timer = window.setTimeout(() => {
-        if (!start) return
-        // A sheet already in the hand is not marked.
-        if (sheetOf.current) return
-        marked.current = true
-        range = [start.id, start.id]
-        last = start.node
-        buzz(12)
-        marking.current(start.id, start.id, start.node, true)
-      }, 320)
-    }
-    const move = (e: TouchEvent) => {
-      const at = e.touches[0]
-      if (!start) return
-      if (!range) {
-        if (Math.hypot(at.clientX - start.x, at.clientY - start.y) > 8) {
-          window.clearTimeout(timer)
-          start = null
-        }
-        return
-      }
-      if (e.cancelable) e.preventDefault()
-      const node = document.elementFromPoint(at.clientX, at.clientY)?.closest<HTMLElement>('[data-a]')
-      if (!node || !el.contains(node)) return
-      // One message holds ayat of one surah, up to its limit.
-      const { surah } = placeOf(start.id)
-      const id = Math.min(surah.first + surah.ayat - 1, Math.max(surah.first, Number(node.dataset.a)))
-      const to: [number, number] = id < start.id ? [Math.max(id, start.id - MAX_AYAT + 1), start.id] : [start.id, Math.min(id, start.id + MAX_AYAT - 1)]
-      if (to[0] === range[0] && to[1] === range[1]) return
-      range = to
-      last = node
-      buzz(4)
-      marking.current(to[0], to[1], node, true)
-    }
-    const up = () => {
-      window.clearTimeout(timer)
-      if (range && last) {
-        swallow.current = performance.now() + 400
-        marking.current(range[0], range[1], last)
-      }
-      marked.current = false
-      start = range = null
-    }
-    el.addEventListener('touchstart', down, { passive: true })
-    el.addEventListener('touchmove', move, { passive: false })
-    el.addEventListener('touchend', up)
-    el.addEventListener('touchcancel', up)
-    return () => {
-      window.clearTimeout(timer)
-      el.removeEventListener('touchstart', down)
-      el.removeEventListener('touchmove', move)
-      el.removeEventListener('touchend', up)
-      el.removeEventListener('touchcancel', up)
-    }
-  }, [ready])
+  const select = useMarking({ roll, ready, sel, setSel, marked, swallow, sheetOf })
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -624,13 +147,13 @@ function Book({ page }: { page: number }) {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [go, per])
+  }, [go, per, atRef])
 
   const shown = useMemo(() => [at - 1, at, at + 1].filter((i) => i >= 0 && i < spreads), [at, spreads])
   const [from, to] = sel ? [sel.from, sel.to] : glow ? [glow, glow] : [0, 0]
 
   return (
-    <div className={`reader paper ${ink}`} data-bars={bars || undefined} data-guest={guest || undefined}>
+    <div className={`reader paper ${ink}`} data-bars={bars || undefined} data-guest={guest || undefined} data-memorise={seen ? '' : undefined}>
       {guest && <button className="ctl" onClick={back} aria-label={t('رجوع')}><ChevronRight size={25} /></button>}
       {layout.error ? (
         <div className="empty" style={{ margin: 'auto', color: 'inherit' }}>
@@ -643,16 +166,14 @@ function Book({ page }: { page: number }) {
           ref={roll}
           dir="rtl"
           tabIndex={-1}
-          onPointerDown={onDown}
-          onPointerMove={onMove}
-          onPointerUp={onUp}
-          onPointerCancel={onUp}
+          {...hand}
           onDragStart={(e) => e.preventDefault()}
           onContextMenu={(e) => e.preventDefault()}
           onClick={(e) => {
             if (performance.now() < swallow.current) return
             const node = (e.target as HTMLElement).closest<HTMLElement>('[data-a]')
-            if (node) select(node)
+            if (node && seen) uncover(Number(node.dataset.a))
+            else if (node) select(node)
             else if (sel) setSel(null)
             else showBars(!bars)
           }}
@@ -660,7 +181,8 @@ function Book({ page }: { page: number }) {
             const node = e.target as HTMLElement
             if ((e.key === 'Enter' || e.key === ' ') && node.dataset.a) {
               e.preventDefault()
-              select(node)
+              if (seen) uncover(Number(node.dataset.a))
+              else select(node)
             }
           }}
         >
@@ -669,7 +191,7 @@ function Book({ page }: { page: number }) {
               shown.map((i) => (
                 <div key={i} data-spread={i} className={two ? 'spread two' : 'spread'} inert={i !== at}>
                   {Array.from({ length: per }, (_, k) => i * per + k + 1).filter(isPage).map((p) => (
-                    <Leaf key={p} page={p} lines={layout.data[p - 1]} text={text} ink={ink} tajweed={s.tajweed} from={from} to={to} playing={playing ?? 0} />
+                    <Leaf key={p} page={p} lines={layout.data[p - 1]} text={text} ink={ink} tajweed={s.tajweed} from={from} to={to} playing={playing ?? 0} seen={seen} />
                   ))}
                 </div>
               ))}
@@ -679,13 +201,33 @@ function Book({ page }: { page: number }) {
         {bars && (
           <motion.div key="tools" className="deck" initial={{ transform: 'translateY(190px)' }} animate={{ transform: 'translateY(0px)' }} exit={{ transform: 'translateY(190px)' }} transition={{ type: 'spring', bounce: 0, duration: 0.42 }}>
             <Glide clear className="liquid tools-bar" index={-1} role="toolbar" label={t('أدوات القراءة')}>
-              <button data-g onClick={() => setSheet('index')}><List size={19} />{t('الفهرس')}</button>
+              {seen ? (
+                <button
+                  data-g
+                  onClick={() => {
+                    const id = nextHidden()
+                    if (id !== null) uncover(id)
+                    else setSeen(new Set())
+                  }}
+                >
+                  {nextHidden() === null ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {nextHidden() === null ? t('أخفِ') : t('أظهر آية')}
+                </button>
+              ) : (
+                <button data-g onClick={() => setSheet('index')}><List size={19} />{t('الفهرس')}</button>
+              )}
               <button data-g onClick={() => (playing === null ? listening.set({ from: firstOnPage(page) }) : player$.toggle())}>
                 {sounding ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
                 {sounding ? t('إيقاف') : t('استماع')}
               </button>
-              <button data-g onClick={() => setSheet('search')}><Search size={18} />{t('بحث')}</button>
-              <button data-g onClick={() => setSheet('options')}><SlidersHorizontal size={18} />{t('خيارات')}</button>
+              {seen ? (
+                <button data-g onClick={() => setSeen(null)}><X size={18} />{t('إنهاء الحفظ')}</button>
+              ) : (
+                <>
+                  <button data-g onClick={() => setSheet('search')}><Search size={18} />{t('بحث')}</button>
+                  <button data-g onClick={() => setSheet('options')}><SlidersHorizontal size={18} />{t('خيارات')}</button>
+                </>
+              )}
             </Glide>
           </motion.div>
         )}
@@ -693,11 +235,11 @@ function Book({ page }: { page: number }) {
       {!bars && <button className="reveal" onClick={() => showBars(true)} aria-label={t('إظهار الأدوات')} />}
       <AnimatePresence>
         {sel && !sel.busy && !tafsir && (
-          <Menu key="menu" sel={sel} change={setSel} close={() => setSel(null)} onTafsir={() => setTafsir([sel.from, sel.to])} />
+          <AyahMenu key="menu" sel={sel} change={setSel} close={() => setSel(null)} onTafsir={() => setTafsir([sel.from, sel.to])} />
         )}
       </AnimatePresence>
       <TafsirSheet range={tafsir} onClose={() => setTafsir(null)} />
-      <ReaderSheet open={sheet === 'options'} onClose={() => setSheet(null)} page={page} onPage={(p) => { setSheet(null); go(p) }} />
+      <ReaderSheet open={sheet === 'options'} onClose={() => setSheet(null)} page={page} onPage={(p) => { setSheet(null); go(p) }} onMemorise={() => { setSheet(null); setSel(null); setSeen(new Set()); showBars(true) }} />
       <IndexSheet open={sheet === 'index' || sheet === 'search'} search={sheet === 'search'} onClose={() => setSheet(null)} page={page} />
     </div>
   )

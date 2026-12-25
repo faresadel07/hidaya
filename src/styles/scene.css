@@ -1,0 +1,41 @@
+/* ---------- sky ---------- */
+.sky, .sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sky { z-index: -1; overflow: hidden; }
+.sky canvas { opacity: 0; transition: opacity 0.8s; }
+/* The brighter the hour, the more the scene steps back behind the words. */
+.sky::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(6 14 44 / 0.2), rgb(6 14 44 / 0.32) 40%, rgb(6 14 44 / 0.44) 78%); opacity: var(--day, 1); }
+.sky .shade { position: absolute; inset: 0; background: rgb(6 10 28); opacity: 0; transition: opacity 0.5s ease; }
+
+/* ---------- layers ---------- */
+.stage { position: absolute; inset: 0; overflow: clip; isolation: isolate; transform-origin: 50% 30%; }
+.layers, .layer { position: absolute; inset: 0; }
+.dock { overflow-x: clip; position: absolute; inset-inline: 0; bottom: 0; z-index: 20; }
+/* What scrolls under the top edge melts away, and the title waits there in small. */
+.edge { position: sticky; top: 0; height: 0; z-index: 4; pointer-events: none; }
+.edge::before { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--top) + 74px); background: linear-gradient(rgb(7 12 32 / 0.62), rgb(7 12 32 / 0.34) 55%, transparent); -webkit-mask: linear-gradient(#000 45%, transparent); mask: linear-gradient(#000 45%, transparent); }
+.edge b { position: absolute; top: calc(var(--top) + 6px); inset-inline: 76px; line-height: 44px; text-align: center; font-size: 1.04rem; font-weight: 650; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edge::before, .edge b { opacity: 0; visibility: hidden; transition: opacity 0.22s, transform 0.35s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 0.22s; }
+.edge b { transform: translateY(8px); }
+.edge[data-on]::before, .edge[data-on] b { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+:root[data-island] .edge b { opacity: 0; }
+
+/* ---------- screens ---------- */
+.screen { touch-action: pan-y pinch-zoom; position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; outline: none; }
+.screen::-webkit-scrollbar { display: none; }
+.page { max-width: 660px; margin-inline: auto; padding: calc(var(--top) + 14px) var(--gutter) calc(var(--tabbar) + 32px); display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
+/* Words that lie straight on the scene keep a soft shadow under them. */
+.page > :is(.title, .lead, .muted, .section), .session .lead, .session .english, .session > .muted, .beads .center { text-shadow: 0 0 2px rgb(6 12 36 / 0.6), 0 0 6px rgb(6 12 36 / 0.45), 0 1px 16px rgb(6 12 36 / 0.8); }
+.page.wide { max-width: 1080px; }
+.bar { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.page > .bar:first-child { position: sticky; top: calc(var(--top) + 6px); z-index: 5; }
+.bar .side { display: flex; gap: 10px; }
+.page > .title:first-child { transition: margin-top 0.5s var(--spring); }
+:root[data-island] .page > .title:first-child { margin-top: 44px; }
+.session .heading { transition: opacity 0.25s; }
+:root[data-island] .session .heading { opacity: 0; }
+:root[data-island] .leaf .running span { max-width: 26vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clip { overflow: hidden; text-overflow: ellipsis; max-width: 58vw; }
+.title { font-size: 2.1rem; font-weight: 700; line-height: 1.2; margin-block: 4px 6px; text-wrap: balance; }
+.lead { color: var(--ink-2); text-wrap: pretty; }
+.section { font-size: 1.06rem; font-weight: 650; margin-block: 16px 0; padding-inline: 4px; display: flex; justify-content: space-between; align-items: baseline; }
+.section a, .section button { font-size: 0.9rem; font-weight: 500; color: var(--ink-2); padding: 6px 0; }

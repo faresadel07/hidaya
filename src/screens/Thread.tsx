@@ -142,7 +142,7 @@ export default function Thread() {
         <div ref={end} style={{ scrollMarginBottom: 110 }} />
       </div>
       <div style={{ position: 'sticky', bottom: 0, paddingBottom: 'max(var(--bottom), 14px)', zIndex: 4 }}>
-        <div className="glass" style={{ padding: 10, borderRadius: 30, background: 'rgb(18 28 62 / .6)' }}>
+        <div className="glass" style={{ padding: 10, borderRadius: 30 }}>
           <div className="scroller" style={{ marginInline: -10, paddingInline: 10 }}>
             {quick.map(({ ref, label, Icon }) => (
               <button key={ref} className="chip" style={{ minHeight: 44, borderRadius: 22 }} onClick={(e) => void give(ref, [friend], e.currentTarget.getBoundingClientRect())}><Icon size={18} /> {label}</button>

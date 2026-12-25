@@ -1,13 +1,14 @@
 import { t } from '../lib/i18n'
-import { ChevronDown, Pause, Play, Repeat, SkipBack, SkipForward, TriangleAlert, X } from 'lucide-react'
+import { ChevronDown, Moon, Pause, Play, Repeat, SkipBack, SkipForward, TriangleAlert, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { audio, listening, player$, reciterName } from '../lib/audio'
+import { audio, listening, player$, sleep } from '../lib/audio'
 import { clockText, countdown, num } from '../lib/format'
 import { hush, notice } from '../lib/island'
 import { PRAYER_NAMES, prayerState } from '../lib/prayer'
 import { pageOf, placeOf, surahName, surahTitle } from '../lib/quran'
+import { reciterName } from '../lib/reciters'
 import { settings } from '../lib/state'
 import { useStore } from '../lib/store'
 import { useNow } from './hooks'
@@ -22,12 +23,50 @@ function Wave({ on }: { on: boolean }) {
   )
 }
 
+/** The surah from its start to its end. The finger moves it, and the sound follows when the finger lifts. */
+function Seek({ at, length }: { at: number; length: number }) {
+  const [held, setHeld] = useState<number | null>(null)
+  const shown = held ?? at
+  const time = (s: number) => {
+    const [h, m, x] = [Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.floor(s) % 60]
+    const p = (v: number) => String(v).padStart(2, '0')
+    return num(h ? `${h}:${p(m)}:${p(x)}` : `${m}:${p(x)}`)
+  }
+  const done = () => {
+    if (held === null) return
+    player$.seek(held)
+    setHeld(null)
+  }
+  return (
+    <div className="seek" dir="ltr">
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.001}
+        value={shown}
+        style={{ '--v': `${shown * 100}%` } as CSSProperties}
+        aria-label={t('موضع التلاوة')}
+        aria-valuetext={t('{0} من {1}', time(shown * length), time(length))}
+        onChange={(e) => setHeld(Number(e.target.value))}
+        onPointerUp={done}
+        onPointerCancel={() => setHeld(null)}
+        onKeyUp={done}
+        onBlur={done}
+      />
+      <span className="num">{time(shown * length)}</span>
+      <span className="num">{time(length)}</span>
+    </div>
+  )
+}
+
 /** The capsule at the top of the app: messages first, then the recitation, then a prayer that is about to begin. */
 export function Island() {
   const note = useStore(notice)
   const a = useStore(audio)
   const s = useStore(settings)
   const now = useNow(1000)
+  const rest = useStore(sleep)
   const [wide, setWide] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
@@ -125,10 +164,12 @@ export function Island() {
                         <b style={{ display: 'block', fontSize: '1.08rem' }}>
                           {t('{0}، {1}', surahTitle(at.surah), num(at.ayah))}
                         </b>
+                        {!a.error && s.each > 1 && <small className="num" style={{ opacity: 0.75 }}>{t('المرة {0} من {1}', num(a.turn), num(s.each))}</small>}
                         {a.error && <small style={{ color: 'var(--bad)' }}>{t('تحقق من الاتصال ثم اضغط تشغيل')}</small>}
                       </button>
                       <Wave on={a.playing && !a.loading} />
                     </div>
+                    <div className="choices-row">
                     <button
                       className="voice"
                       onClick={() => {
@@ -140,20 +181,31 @@ export function Island() {
                       {reciterName(s.reciter)}
                       <ChevronDown size={16} aria-hidden />
                     </button>
-                    <div className="track">
-                      <i style={{ transform: `scaleX(${a.at})` }} />
+                    {rest !== null && (
+                      <button className="voice" onClick={() => sleep.set(null)} aria-label={t('إلغاء مؤقت النوم')}>
+                        <Moon size={15} aria-hidden />
+                        <span className="num">{rest === 'surah' ? t('آخر السورة') : t('{0} د', num(Math.max(1, Math.ceil((rest - now.getTime()) / 60_000))))}</span>
+                      </button>
+                    )}
                     </div>
+                    {a.surah && a.length > 0 ? (
+                      <Seek at={a.at} length={a.length} />
+                    ) : (
+                      <div className="track">
+                        <i style={{ transform: `scaleX(${a.at})` }} />
+                      </div>
+                    )}
                     <div className="controls" dir="ltr">
                       <button onClick={player$.repeat} aria-pressed={a.repeat} aria-label={t('تكرار المقطع')}>
                         <Repeat size={20} />
                       </button>
-                      <button onClick={player$.previous} aria-label={t('الآية السابقة')}>
+                      <button onClick={() => player$.step(-1)} aria-label={t('الآية السابقة')}>
                         <SkipBack size={24} fill="currentColor" />
                       </button>
                       <button onClick={player$.toggle} aria-label={a.playing ? t('إيقاف مؤقت') : t('تشغيل')}>
                         {a.playing ? <Pause size={32} fill="currentColor" /> : <Play size={32} fill="currentColor" />}
                       </button>
-                      <button onClick={player$.next} aria-label={t('الآية التالية')}>
+                      <button onClick={() => player$.step(1)} aria-label={t('الآية التالية')}>
                         <SkipForward size={24} fill="currentColor" />
                       </button>
                       <button onClick={player$.stop} aria-label={t('إنهاء التلاوة')}>

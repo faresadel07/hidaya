@@ -1,0 +1,69 @@
+@font-face { font-family: 'Hafs'; src: url('/fonts/uthmanic-hafs.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Surah'; src: url('/fonts/surah-names.woff2') format('woff2'); font-display: block; }
+
+:root {
+  --ui: -apple-system, BlinkMacSystemFont, 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --quran: 'Hafs', 'Noto Naskh Arabic', serif;
+  --dhikr: 'Noto Naskh Arabic', 'Hafs', serif;
+
+  --ink: #fff;
+  --ink-2: rgb(255 255 255 / 0.78);
+  --ink-3: rgb(255 255 255 / 0.62);
+  --hair: rgb(255 255 255 / 0.13);
+  --fill: rgb(255 255 255 / 0.12);
+  --fill-2: rgb(255 255 255 / 0.2);
+  --glass: rgb(19 27 58 / 0.84);
+  --glass-heavy: rgb(16 24 50 / 0.72);
+  --solid: #fff;
+  --on-solid: #101a3a;
+  --sheet: rgb(24 31 57 / 0.78);
+  --sheet-solid: #1d2645;
+  --tabs: rgb(255 255 255 / 0.07);
+  --through: blur(14px) saturate(190%) brightness(0.62);
+  --rim: 206 218 255;
+  --rim-high: 0.46;
+  --rim-low: 0.1;
+  --tint: #ffd08a;
+  --switch: rgb(255 255 255 / 0.2);
+  --lit: rgb(255 255 255 / 0.17);
+  --thumb: rgb(255 255 255 / 0.26);
+  --edge-light: rgb(255 255 255 / 0.34);
+  --edge-line: rgb(255 255 255 / 0.13);
+  --gap-ring: #16204a;
+  --amber: #ffc56e;
+  --gold: #e9c27a;
+  --good: #8be8b8;
+  --bad: #ff9d92;
+
+  --top: env(safe-area-inset-top, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  --gutter: 18px;
+  /* Where the bar floats: as low as the bars of the phone itself, over the home line. */
+  --dock: max(calc(var(--bottom) - 13px), 14px);
+  --tabbar: calc(var(--dock) + 62px);
+  --spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { height: 100%; background: #2f6fb8; color: var(--ink); font: 100%/1.55 var(--ui); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: dark; }
+body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-font-smoothing: antialiased; }
+#root { position: fixed; inset: 0; isolation: isolate; }
+/* Opened from the Home Screen, iOS makes the view one status bar too short and leaves a band under it. It gives the
+   whole screen only to a page that is as tall as the screen (WebKit 301108). Never taller, or the page would scroll. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html { height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+}
+:root[data-mode='auto'] { background: #0a1230; }
+:root[data-mode='night'] { background: #05060c; }
+:root[data-mode='comfort'] { background: #24170d; }
+h1, h2, h3, p, ul, ol, figure, blockquote { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; text-align: inherit; }
+button:disabled { cursor: default; opacity: 0.45; }
+a { color: inherit; text-decoration: none; -webkit-touch-callout: none; }
+svg { display: block; flex: none; }
+:focus { outline: none; }
+:focus-visible { outline: 2.5px solid #fff; outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; }

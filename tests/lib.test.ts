@@ -169,3 +169,12 @@ test('calendar file', () => {
   expect(FIVE).not.toContain('sunrise')
   for (const c of CITIES) expect(Object.keys(METHODS)).toContain(defaultMethod(c[1]) satisfies MethodKey)
 })
+
+test('minutes added by hand move only their own prayer, everywhere', () => {
+  const day = new Date('2026-12-24T12:00:00Z')
+  const plain = timesOn(day, amman, auto)
+  const tuned = timesOn(day, amman, { ...auto, tune: { fajr: 3, isha: -2 } })
+  const moved = (k: (typeof KEYS)[number]) => (tuned[k].getTime() - plain[k].getTime()) / 60_000
+  expect(KEYS.map(moved)).toEqual([3, 0, 0, 0, 0, -2])
+  expect(prayerState(new Date(plain.fajr.getTime() + 60_000), amman, { ...auto, tune: { fajr: 3 } }).next.key).toBe('fajr')
+})

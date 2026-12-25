@@ -11,14 +11,15 @@ import { MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
-import { registerSW } from 'virtual:pwa-register'
 import { loadLanguage } from './lib/i18n'
 import { dropOldStorage, settings, startLight } from './lib/state'
+import { keepUpToDate } from './lib/update'
+import { lookOf } from './ui/mode'
 
 dropOldStorage()
 startLight()
-registerSW({ immediate: true })
-document.documentElement.dataset.mode = settings.get().mode
+keepUpToDate()
+document.documentElement.dataset.mode = lookOf(settings.get(), new Date())
 
 // The names of the surahs are drawn by their font from codes. Until it is here the codes stay out of sight.
 const showNames = () => {

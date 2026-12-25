@@ -4,8 +4,9 @@ import { num } from '../lib/format'
 import { isPage, PAGES } from '../lib/quran'
 import { change, settings, type Paper } from '../lib/state'
 import { useStore } from '../lib/store'
-import { Toggle } from './bits'
+import { Chevron, Toggle } from './bits'
 import { Glide } from './Glide'
+import { OfflineRow } from './Offline'
 import { ReciterRow } from './Reciters'
 import { Sheet } from './Sheet'
 
@@ -20,7 +21,7 @@ export function PaperPicker() {
     </Glide>
   )
 }
-export function ReaderSheet({ open, onClose, page, onPage }: { open: boolean; onClose: () => void; page: number; onPage: (p: number) => void }) {
+export function ReaderSheet({ open, onClose, page, onPage, onMemorise }: { open: boolean; onClose: () => void; page: number; onPage: (p: number) => void; onMemorise: () => void }) {
   const { tajweed } = useStore(settings)
   const [to, setTo] = useState('')
   const wanted = Number(to.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)))
@@ -30,6 +31,8 @@ export function ReaderSheet({ open, onClose, page, onPage }: { open: boolean; on
       <div className="list">
         <Toggle label={t('ألوان التجويد')} on={tajweed} onChange={(v) => change({ tajweed: v })} />
         <ReciterRow />
+        <button className="row" onClick={onMemorise}><span className="grow"><b>{t('وضع الحفظ')}</b><span>{t('تختفي الآيات، وتظهر كل آية بلمسة')}</span></span><Chevron /></button>
+        <OfflineRow />
       </div>
       <form
         style={{ display: 'flex', gap: 10 }}

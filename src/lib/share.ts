@@ -82,9 +82,16 @@ export async function drawCard(c: Content): Promise<Blob> {
   ctx.font = `600 36px ${ui}`
   ctx.fillText(c.label, W / 2, H - 236)
   if (c.source) {
-    ctx.font = `400 28px ${ui}`
-    ctx.fillStyle = 'rgb(255 255 255 / 0.85)'
-    wrap(ctx, c.source, W - 200).slice(0, 2).forEach((l, i) => ctx.fillText(l, W / 2, H - 182 + i * 42))
+    // Who narrated it is never cut either: a longer source is set smaller, up to three lines.
+    let small = 28
+    let source: string[] = []
+    for (; small >= 14; small -= 2) {
+      ctx.font = `400 ${small}px ${ui}`
+      source = wrap(ctx, c.source, W - 200)
+      if (source.length <= (small > 24 ? 2 : 3)) break
+    }
+    ctx.fillStyle = 'rgb(255 255 255 / 0.9)'
+    source.forEach((l, i) => ctx.fillText(l, W / 2, H - 182 + i * small * 1.5))
   }
   ctx.font = `600 28px ${ui}`
   ctx.fillStyle = 'rgb(255 255 255 / 0.8)'

@@ -1,10 +1,11 @@
 import { EN, t } from '../lib/i18n'
-import { Check, Search, X } from 'lucide-react'
+import { Check, Headphones, Search, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { addDays, dayIn } from '../../shared/streak'
 import { count, num } from '../lib/format'
 import { firstOnPage, fold, JUZ, loadSearch, loadText, PAGES, pageOf, placeOf, SURAHS, surahName, surahTitle } from '../lib/quran'
+import { listening } from '../lib/audio'
 import { bookmarks, khatma, reading, settings } from '../lib/state'
 import { useStore } from '../lib/store'
 import { Ring } from './bits'
@@ -134,12 +135,13 @@ function Index({ page, search, onGo }: { page: number; search: boolean; onGo: ()
           {view === 'surahs' && (
             <ul className="list">
               {SURAHS.map((s) => (
-                <li key={s.n}>
+                <li key={s.n} className="with-play">
                   <Link className="row" replace onClick={onGo} to={`/mushaf/${s.page}?ayah=${s.first}&read`}>
                     <span className="tile num">{num(s.n)}</span>
                     <span className="grow"><b>{surahName(s)}</b><span>{s.makki ? t('مكية') : t('مدنية')}{t('، ')}{verses(s.ayat)}</span></span>
                     <span className="end num">{s.n === here && <Check size={18} aria-label={t('تقرأ هنا')} />}{num(s.page)}</span>
                   </Link>
+                  <button className="round" onClick={() => listening.set({ from: s.first, reach: 'surah' })} aria-label={t('استمع إلى {0}', surahTitle(s))}><Headphones size={20} /></button>
                 </li>
               ))}
             </ul>

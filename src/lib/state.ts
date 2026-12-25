@@ -1,6 +1,6 @@
 import { isTimeZone } from '../../shared/streak'
 import { CITIES } from '../data/cities'
-import { distanceKm, isMethod, type Place, type PrayerOptions } from './prayer'
+import { distanceKm, isMethod, KEYS, MAX_TUNE, type Place, type PrayerOptions, type Tune } from './prayer'
 import { isPage } from './quran'
 import { createSaved, isRecord } from './store'
 
@@ -10,14 +10,20 @@ export type Mode = 'auto' | 'light' | 'night' | 'comfort'
 export type Lang = 'ar' | 'en'
 const MODES: readonly unknown[] = ['auto', 'light', 'night', 'comfort']
 const isShare = (v: unknown) => typeof v === 'number' && v >= 0 && v <= 1
+/** How many times each ayah is heard, and how fast, for memorising. */
+export const EACH = [1, 2, 3, 5, 10] as const
+export const RATES = [0.75, 1, 1.25, 1.5] as const
 export interface Settings extends PrayerOptions {
   place: Place
   /** False until the user picks a city, so Amman is never presented as a fact. */
   placeChosen: boolean
+  tune: Tune
   hijriShift: number
   paper: Paper
   tajweed: boolean
   reciter: string
+  each: (typeof EACH)[number]
+  rate: (typeof RATES)[number]
   dhikrSize: number
   haptics: boolean
   livingSky: boolean
@@ -35,54 +41,73 @@ export interface Settings extends PrayerOptions {
   edition: number
 }
 const isPlace = (v: unknown): v is Place =>
-  isRecord(v) && typeof v.name === 'string' && typeof v.country === 'string' && Number.isFinite(v.lat) && Number.isFinite(v.lng) && isTimeZone(v.tz)
+  isRecord(v) &&
+  typeof v.name === 'string' &&
+  typeof v.country === 'string' &&
+  Number.isFinite(v.lat) &&
+  Math.abs(v.lat as number) <= 90 &&
+  Number.isFinite(v.lng) &&
+  Math.abs(v.lng as number) <= 180 &&
+  isTimeZone(v.tz) &&
+  (v.decl === null || Number.isFinite(v.decl))
+const isTune = (v: unknown) => isRecord(v) && Object.entries(v).every(([k, n]) => (KEYS as readonly string[]).includes(k) && Number.isInteger(n) && Math.abs(n as number) <= MAX_TUNE)
+const isYesNo = (v: unknown) => typeof v === 'boolean'
 
 export const placeFrom = (c: (typeof CITIES)[number]): Place => ({ name: c[0], country: c[1], lat: c[2], lng: c[3], tz: c[4], decl: c[5] })
 
+const FIRST: Settings = {
+  place: placeFrom(CITIES[0]),
+  placeChosen: false,
+  method: null,
+  hanafi: false,
+  tune: {},
+  hijriShift: 0,
+  paper: 'auto',
+  tajweed: true,
+  reciter: 'Alafasy_128kbps',
+  each: 1,
+  rate: 1,
+  dhikrSize: 26,
+  haptics: true,
+  livingSky: true,
+  mode: 'light',
+  comfortAtNight: false,
+  warmth: 0.45,
+  dim: 0,
+  lang: 'ar',
+  skyTried: false,
+  edition: 2,
+}
+const SOUND: Record<keyof Settings, (v: unknown) => boolean> = {
+  place: isPlace,
+  placeChosen: isYesNo,
+  method: (v) => v === null || isMethod(v),
+  hanafi: isYesNo,
+  tune: isTune,
+  hijriShift: (v) => [-2, -1, 0, 1, 2].includes(v as number),
+  paper: (v) => ['auto', 'light', 'sepia', 'dark'].includes(v as string),
+  tajweed: isYesNo,
+  reciter: (v) => typeof v === 'string',
+  each: (v) => (EACH as readonly unknown[]).includes(v),
+  rate: (v) => (RATES as readonly unknown[]).includes(v),
+  dhikrSize: (v) => typeof v === 'number' && v >= 18 && v <= 40,
+  haptics: isYesNo,
+  livingSky: isYesNo,
+  mode: (v) => MODES.includes(v),
+  comfortAtNight: isYesNo,
+  warmth: isShare,
+  dim: isShare,
+  lang: (v) => v === 'ar' || v === 'en',
+  skyTried: isYesNo,
+  edition: (v) => typeof v === 'number',
+}
+const FIELDS = Object.keys(FIRST) as (keyof Settings)[]
+/** Each setting is judged by itself: a damaged one returns to its default and the others stay. */
 export const settings = createSaved<Settings>(
   'settings',
-  {
-    place: placeFrom(CITIES[0]),
-    placeChosen: false,
-    method: null,
-    hanafi: false,
-    hijriShift: 0,
-    paper: 'auto',
-    tajweed: true,
-    reciter: 'Alafasy_128kbps',
-    dhikrSize: 26,
-    haptics: true,
-    livingSky: true,
-    mode: 'light',
-    comfortAtNight: false,
-    warmth: 0.45,
-    dim: 0,
-    lang: 'ar',
-    skyTried: false,
-    edition: 2,
-  },
-  (v): v is Settings =>
-    isRecord(v) &&
-    isPlace(v.place) &&
-    typeof v.placeChosen === 'boolean' &&
-    (v.method === null || isMethod(v.method)) &&
-    typeof v.hanafi === 'boolean' &&
-    [-2, -1, 0, 1, 2].includes(v.hijriShift as number) &&
-    ['auto', 'light', 'sepia', 'dark'].includes(v.paper as string) &&
-    typeof v.tajweed === 'boolean' &&
-    typeof v.reciter === 'string' &&
-    typeof v.dhikrSize === 'number' &&
-    v.dhikrSize >= 18 &&
-    v.dhikrSize <= 40 &&
-    typeof v.haptics === 'boolean' &&
-    typeof v.livingSky === 'boolean' &&
-    MODES.includes(v.mode) &&
-    typeof v.comfortAtNight === 'boolean' &&
-    typeof v.skyTried === 'boolean' &&
-    typeof v.edition === 'number' &&
-    isShare(v.warmth) &&
-    isShare(v.dim) &&
-    (v.lang === 'ar' || v.lang === 'en'),
+  FIRST,
+  (v): v is Settings => isRecord(v) && FIELDS.every((k) => SOUND[k](v[k])),
+  (v) => (isRecord(v) ? Object.fromEntries(FIELDS.map((k) => [k, SOUND[k](v[k]) ? v[k] : FIRST[k]])) : v),
 )
 export const change = (patch: Partial<Settings>) => settings.set((s) => ({ ...s, ...patch }))
 
@@ -138,12 +163,15 @@ const isId = (v: unknown): v is number => Number.isInteger(v) && (v as number) >
 
 export const reading = createSaved<{ page: number; at: number }>('reading', { page: 1, at: 0 }, (v): v is { page: number; at: number } => isRecord(v) && isPage(v.page as number) && typeof v.at === 'number')
 
-export const bookmarks = createSaved<Bookmark[]>('bookmarks', [], (v): v is Bookmark[] => Array.isArray(v) && v.every((b) => isRecord(b) && isId(b.id) && typeof b.at === 'number'))
+const isBookmark = (b: unknown) => isRecord(b) && isId(b.id) && typeof b.at === 'number'
+/** Drops the damaged entries of a list and leaves the others. */
+const keep = (sound: (x: unknown) => boolean) => (v: unknown) => (Array.isArray(v) ? v.filter(sound) : v)
+export const bookmarks = createSaved<Bookmark[]>('bookmarks', [], (v): v is Bookmark[] => Array.isArray(v) && v.every(isBookmark), keep(isBookmark))
 export const toggleBookmark = (id: number) =>
   bookmarks.set((list) => (list.some((b) => b.id === id) ? list.filter((b) => b.id !== id) : [{ id, at: Date.now() }, ...list]))
 
 /** Saved dhikr and hadith, as shared references. */
-export const favourites = createSaved<string[]>('favourites', [], (v): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string'))
+export const favourites = createSaved<string[]>('favourites', [], (v): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string'), keep((x) => typeof x === 'string'))
 export const toggleFavourite = (ref: string) => favourites.set((l) => (l.includes(ref) ? l.filter((r) => r !== ref) : [ref, ...l]))
 
 export interface Khatma {
@@ -155,7 +183,7 @@ export interface Khatma {
 export const khatma = createSaved<Khatma | null>(
   'khatma',
   null,
-  (v): v is Khatma | null => v === null || (isRecord(v) && Number.isInteger(v.days) && (v.days as number) > 0 && isPage(v.from as number) && typeof v.start === 'string'),
+  (v): v is Khatma | null => v === null || (isRecord(v) && Number.isInteger(v.days) && (v.days as number) > 0 && (v.days as number) <= 3650 && isPage(v.from as number) && typeof v.start === 'string' && /^\d{4}-\d\d-\d\d$/.test(v.start)),
 )
 
 /** Counts left per dhikr, for one day only: a new day starts fresh. */
@@ -163,7 +191,7 @@ export interface DayProgress {
   day: string
   counts: Record<string, number>
 }
-export const progress = createSaved<DayProgress>('progress', { day: '', counts: {} }, (v): v is DayProgress => isRecord(v) && typeof v.day === 'string' && isRecord(v.counts))
+export const progress = createSaved<DayProgress>('progress', { day: '', counts: {} }, (v): v is DayProgress => isRecord(v) && typeof v.day === 'string' && isRecord(v.counts) && Object.values(v.counts).every((n) => Number.isInteger(n) && (n as number) >= 0))
 export const doneCount = (p: DayProgress, day: string, set: string, id: string) => (p.day === day ? (p.counts[`${set}/${id}`] ?? 0) : 0)
 export const setCount = (day: string, set: string, id: string, n: number) =>
   progress.set((p) => ({ day, counts: { ...(p.day === day ? p.counts : {}), [`${set}/${id}`]: n } }))

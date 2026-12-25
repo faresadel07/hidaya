@@ -1,0 +1,79 @@
+/* ---------- dhikr session ---------- */
+.session { position: absolute; inset: 0; display: flex; flex-direction: column; padding: calc(var(--top) + 12px) 0 max(var(--bottom), 18px); max-width: 720px; margin-inline: auto; }
+.session .segments { display: flex; gap: 4px; padding-inline: var(--gutter); }
+.session .segments i { flex: 1; height: 3.5px; border-radius: 2px; background: rgb(255 255 255 / 0.26); overflow: hidden; }
+.session .segments i::after { content: ''; display: block; height: 100%; background: #fff; border-radius: 2px; transform: scaleX(var(--v)); transform-origin: right; transition: transform 0.3s; }
+.session .text { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: grid; padding: 12px 26px; -webkit-mask-image: linear-gradient(transparent, #000 16px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(transparent, #000 16px, #000 calc(100% - 22px), transparent); }
+.session .text > div { margin-block: auto; text-align: center; display: grid; gap: 14px; }
+.session .text .dhikr, .session .text .ayah { text-shadow: 0 1px 14px rgb(5 10 30 / 0.45); }
+.session .count { display: grid; justify-items: center; gap: 12px; padding: 8px var(--gutter) 0; }
+.counter { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; position: relative; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.counter > * { grid-area: 1 / 1; }
+.counter .glass { width: 104px; height: 104px; border-radius: 50%; corner-shape: round; }
+.counter b { font-size: 2.5rem; font-weight: 400; line-height: 1; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .session { display: grid; grid-template: auto auto 1fr / 1fr 300px; max-width: 980px; padding-bottom: max(var(--bottom), 10px); }
+  .session > .segments, .session > .bar { grid-column: 1 / -1; }
+  .session .count { grid-template-columns: minmax(0, 1fr); align-content: center; padding-top: 0; }
+  .session .count .clip { max-width: 200px; }
+}
+
+/* ---------- friends ---------- */
+.bubble { max-width: min(88%, 440px); display: grid; gap: 8px; }
+.bubble.mine { align-self: flex-end; }
+.bubble .meta { font-size: 0.8rem; color: var(--ink-2); padding-inline: 8px; display: flex; gap: 8px; align-items: center; }
+.bubble.mine .meta { justify-content: flex-end; }
+.bubble.mine .glass { background: rgb(44 88 190 / 0.5); }
+.thread { flex: 1; display: flex; flex-direction: column; gap: 18px; justify-content: flex-end; }
+.lantern-big { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.lantern .glow { transform-origin: 50% 56%; animation: lantern-glow 4.2s ease-in-out infinite alternate; }
+.lantern .flame { transform-origin: 50% 66%; animation: flicker 2.3s ease-in-out infinite alternate; }
+@keyframes lantern-glow { from { opacity: 0.72; transform: scale(0.96); } to { opacity: 1; transform: scale(1.05); } }
+@keyframes flicker { 0% { transform: scale(1, 1) rotate(-1.4deg); } 45% { transform: scale(0.95, 1.06) rotate(1.6deg); } 100% { transform: scale(1.03, 0.97) rotate(-0.6deg); } }
+
+/* ---------- others ---------- */
+.week { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; row-gap: 4px; }
+.week span { font-size: 0.78rem; color: var(--ink-2); font-weight: 600; padding-block: 4px; }
+.week div { display: grid; justify-items: center; align-content: center; min-height: 54px; border-radius: 16px; position: relative; font-weight: 600; }
+.week div small { font-size: 0.72rem; color: var(--ink-2); font-weight: 500; }
+.week div[aria-current] { background: var(--solid); color: var(--on-solid); }
+.week div[aria-current] small { color: inherit; opacity: 0.85; }
+.week div i { position: absolute; top: 5px; width: 5px; height: 5px; inset-inline-end: calc(50% - 20px); border-radius: 50%; background: var(--amber); }
+.object { position: relative; display: block; width: 100%; height: 100%; pointer-events: none; }
+.object > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.object canvas { opacity: 0; transition: opacity 0.5s; }
+.object .drawing { display: grid; place-items: center; transition: opacity 0.35s; }
+.object .drawing > svg { width: 100%; height: 100%; }
+.object[data-ready] canvas { opacity: 1; }
+.object[data-ready] .drawing { opacity: 0; }
+.reading { text-align: center; padding: 16px 20px 18px; border-radius: 28px; }
+.reading p:first-child { font-size: 1.7rem; font-weight: 600; line-height: 1.35; }
+.compass { width: min(100%, 420px); height: min(52vh, 420px); margin: 4px auto; }
+.tasbih { padding-bottom: max(var(--bottom), 16px); height: 100%; }
+.beads { flex: 1; min-height: 330px; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; width: 100%; border-radius: 40px; cursor: grab; }
+.beads:active { cursor: grabbing; }
+.beads > * { grid-area: 1 / 1; }
+.beads .center { margin-bottom: 21%; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stones button { display: grid; place-items: center; }
+.stones i { width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 2px 5px rgb(0 0 0 / 0.35); }
+.beads .center { text-align: center; pointer-events: none; }
+.beads .center .start { font-size: 1.04rem; font-weight: 600; opacity: 0.86; margin-bottom: 10px; }
+.beads .center b { font-size: 4.2rem; font-weight: 250; line-height: 1.1; display: block; }
+.prose { display: grid; gap: 14px; line-height: 1.85; }
+.prose a { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(255 255 255 / 0.4); }
+
+/* ---------- direction ---------- */
+[dir='rtl'] .flip { transform: scaleX(-1); }
+[dir='ltr'] svg:is(.lucide-chevron-left, .lucide-chevron-right) { transform: scaleX(-1); }
+[dir='ltr'] .session .segments i::after { transform-origin: left; }
+
+.with-play { display: flex; align-items: center; }
+.with-play > .row { flex: 1; min-width: 0; }
+.with-play > .round { color: var(--tint); }
+.practice { display: grid; gap: 8px; }
+.practice p:not(:first-child) { margin-top: 6px; }
+.meter { height: 6px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 3px; background: var(--good); transform-origin: var(--from, right); transition: transform 0.4s; }
+[dir='ltr'] .meter { --from: left; }

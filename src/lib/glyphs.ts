@@ -22,6 +22,12 @@ function source(page: number, ink: Ink, tajweed: boolean): PageFont & { path: st
   return { family: `qcf${page}-plain`, path: `v2/woff2/p${page}`, palette: 'normal', darkInk: false }
 }
 
+/** Where the file of a page lives in both sources, for downloading the whole mushaf. */
+export function fontFile(page: number, tajweed: boolean): { url: string; spare: string } {
+  const { path } = source(page, 'light', tajweed)
+  return { url: `${HOME}/${path}.woff2`, spare: `${MIRROR}/${path}.woff2` }
+}
+
 /** The first source, and the second as soon as the first fails or takes too long. */
 function fetchFace(family: string, path: string): Promise<FontFace> {
   return new Promise<FontFace>((resolve, reject) => {

@@ -1,0 +1,72 @@
+/* ---------- today ---------- */
+.hero { display: grid; justify-items: center; text-align: center; padding-block: 8px 4px; }
+.hero .where { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; min-height: 44px; }
+.hero .next { font-size: 1.06rem; font-weight: 600; margin-top: 4px; }
+.hero .big { font-size: clamp(4rem, 19vw, 6.2rem); font-weight: 250; line-height: 1.06; letter-spacing: -0.02em; text-shadow: 0 2px 30px rgb(10 20 60 / 0.35); }
+.hero .big small { font-size: 0.3em; font-weight: 500; margin-inline-start: 0.25em; letter-spacing: 0; }
+.hero .sub { color: rgb(255 255 255 / 0.92); font-weight: 550; text-shadow: 0 1px 12px rgb(10 20 60 / 0.4); }
+.hero { position: relative; }
+.arc { width: 100%; aspect-ratio: 360 / 148; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; position: relative; }
+/* The whole sky answers the finger, the words over it included, but never the buttons above them. */
+.today .bar { position: relative; z-index: 2; }
+.arc::before { content: ''; position: absolute; inset: -190px 0 -40px; }
+.arc:active { cursor: grabbing; }
+.today .arc { max-width: 520px; }
+.hero .hint { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 7px 14px; border-radius: 18px; font-size: 0.86rem; font-weight: 550; background: rgb(8 16 44 / 0.42); }
+.times { display: grid; grid-template-columns: repeat(5, 1fr); padding: 12px 6px; text-align: center; }
+.times li { display: grid; gap: 2px; padding: 8px 2px; border-radius: 16px; font-size: 0.86rem; color: var(--ink-2); font-weight: 550; }
+.times li b { font-size: 1.02rem; color: var(--ink); font-weight: 600; }
+.times li[aria-current] { background: var(--lit); color: var(--ink); box-shadow: inset 0 0 0 1px rgb(255 197 110 / 0.55); }
+.grid { display: grid; gap: 14px; }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.kicker { font-size: 0.88rem; font-weight: 600; color: var(--ink-2); display: flex; align-items: center; gap: 7px; }
+:root:not([data-names]) :is(.surah-name, .line.head b) { visibility: hidden; }
+.surah-name { font-family: 'Surah'; font-size: 2.5rem; line-height: 1.25; font-weight: 400; }
+.ayah { font-family: var(--quran); font-size: 1.62rem; line-height: 2.1; text-align: center; text-wrap: pretty; font-weight: 400; }
+.dhikr { font-family: var(--dhikr); line-height: 2.05; text-wrap: pretty; font-weight: 500; }
+.widgets { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.widget { --shade: #000; --by: 0%; position: relative; isolation: isolate; overflow: hidden; min-height: 196px; padding: 14px 15px; display: flex; flex-direction: column; justify-content: space-between; color: #fff; border-radius: 26px; corner-shape: squircle; background: radial-gradient(120% 100% at 80% 0%, color-mix(in oklab, var(--w1), var(--shade) var(--by)), color-mix(in oklab, var(--w2), var(--shade) var(--by)) 46%, color-mix(in oklab, var(--w3), var(--shade) var(--by))); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), inset 0 0 0 0.5px rgb(255 255 255 / 0.16), 0 16px 30px -18px rgb(0 0 0 / 0.75); transition: transform 0.5s var(--spring); }
+@supports (corner-shape: squircle) { .widget { border-radius: 40px; } }
+.widget::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 45%, rgb(0 0 0 / 0.3)); }
+.widget:active { transform: scale(0.965); transition: transform 0.12s ease-out; }
+.widget .object { height: 142px; margin: -8px -9px 0; width: auto; }
+.widget .near { height: 160px; margin: -14px -15px -10px; }
+.widget .drawing { inset: 14px; width: auto; height: auto; }
+.folio-card .object { height: 150px; margin: -4px 0 -14px; }
+.widget b { font-size: 1.06rem; font-weight: 650; }
+.widget .words { display: grid; }
+.widget .words > .num { font-size: 0.82rem; font-weight: 500; color: rgb(255 255 255 / 0.86); }
+.leaflet { width: 88px; height: 96px; border-radius: 18px; overflow: hidden; display: grid; grid-template-rows: 30px 1fr; text-align: center; background: linear-gradient(#fff, #e9ebf3); color: #14183a; box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.8); transform: rotate(-3deg); }
+.leaflet i { font-style: normal; font-size: 0.78rem; font-weight: 650; line-height: 30px; color: #fff; background: linear-gradient(#e2574c, #bd3329); white-space: nowrap; }
+.widget .leaflet b { font-size: 2.6rem; font-weight: 500; line-height: 64px; }
+.saved-row { grid-column: 1 / -1; min-height: 64px; }
+.saved-row > i { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: linear-gradient(160deg, #ff9f6b, #c8472f); box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.55); }
+.ring { transform: rotate(-90deg); }
+.avatar { border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; flex: none; position: relative; }
+.friends-row { display: flex; gap: 14px; }
+.friends-row > * { display: grid; justify-items: center; gap: 6px; font-size: 0.82rem; font-weight: 550; width: 62px; }
+.friends-row span.name { max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* On a phone the first sight is the mosque: the times rest at the foot of the screen. */
+.today > .left { display: flex; flex-direction: column; min-height: calc(100svh - var(--top) - var(--tabbar) - 30px); }
+.today > .left > .times-card { margin-top: auto; }
+
+/* ---------- ornament ---------- */
+.khatam::before { content: ''; position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; pointer-events: none; background: var(--gold); opacity: 0.5;
+  -webkit-mask: url('/khatam.svg') 50% 50% / 92px 92px, radial-gradient(130% 120% at var(--from, 0% 0%), #000, transparent 62%); -webkit-mask-composite: source-in;
+  mask: url('/khatam.svg') 50% 50% / 92px 92px, radial-gradient(130% 120% at var(--from, 0% 0%), #000, transparent 62%); mask-composite: intersect; }
+.khatam > * { position: relative; }
+
+/* ---------- the day's rings ---------- */
+.day { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; padding: 16px; }
+.day .rings { width: 132px; height: 132px; position: relative; display: grid; place-items: center; }
+.day .rings .wheel { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.day .wheel circle { fill: none; stroke-width: 11; stroke-linecap: round; }
+.day .wheel .track { opacity: 0.2; }
+.day .wheel .value { transition: stroke-dashoffset 0.9s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.day li a { display: flex; align-items: center; gap: 10px; min-height: 44px; border-radius: 14px; padding-inline: 8px; }
+.day li a:active { background: var(--fill); }
+.day li i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.day li b { font-weight: 600; flex: 1; }
+.day li span { color: var(--ink-2); font-size: 0.9rem; white-space: nowrap; }
+.day li[aria-current] a { background: var(--fill); }

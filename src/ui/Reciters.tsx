@@ -1,9 +1,11 @@
 import { Check, Play } from 'lucide-react'
-import { useState } from 'react'
-import { t } from '../lib/i18n'
-import { listening, player$, reciterName, RECITERS } from '../lib/audio'
-import { firstOnPage, fold, PAGES, pageOf, placeOf } from '../lib/quran'
-import { change, settings } from '../lib/state'
+import { useEffect, useState } from 'react'
+import { EN, t } from '../lib/i18n'
+import { listening, player$, sleep } from '../lib/audio'
+import { count, num } from '../lib/format'
+import { firstOnPage, fold, loadTiming, PAGES, pageOf, placeOf, surahTitle } from '../lib/quran'
+import { reciterName, reciterOf, RECITERS } from '../lib/reciters'
+import { change, EACH, RATES, settings } from '../lib/state'
 import { createStore, useStore } from '../lib/store'
 import { Chevron } from './bits'
 import { Glide } from './Glide'
@@ -70,17 +72,64 @@ const lastOf = (from: number, reach: Reach) => {
   return reach === 'surah' ? surah.first + surah.ayat - 1 : reach === 'page' && page < PAGES ? firstOnPage(page + 1) - 1 : 6236
 }
 
+/** For memorising: how many times each ayah is heard before the next, and how fast. */
+function Practice() {
+  const { each, rate } = useStore(settings)
+  return (
+    <div className="practice">
+      <p className="muted">{t('تكرار كل آية')}</p>
+      <Glide className="segmented" role="radiogroup" label={t('تكرار كل آية')} index={EACH.indexOf(each)}>
+        {EACH.map((n) => (
+          <button key={n} data-g className="num" role="radio" aria-checked={each === n} aria-label={count(n, 'تكرار واحد', 'تكراران', 'تكرارات', 'تكرارا')} onClick={() => change({ each: n })}>{num(n)}</button>
+        ))}
+      </Glide>
+      <p className="muted">{t('سرعة التلاوة')}</p>
+      <Glide className="segmented" role="radiogroup" label={t('سرعة التلاوة')} index={RATES.indexOf(rate)}>
+        {RATES.map((n) => (
+          <button key={n} data-g className="num" role="radio" aria-checked={rate === n} onClick={() => change({ rate: n })}>{n === 1 ? t('عادية') : num(EN ? `${n}×` : String(n).replace('.', '٫'))}</button>
+        ))}
+      </Glide>
+    </div>
+  )
+}
+
+const RESTS = [0, 15, 30, 60, 'surah'] as const
+type Rest = (typeof RESTS)[number]
+/** Stops the recitation by itself, for those who fall asleep to it. */
+function SleepTimer({ value, onChange }: { value: Rest; onChange: (v: Rest) => void }) {
+  return (
+    <div className="practice">
+      <p className="muted">{t('مؤقت النوم، بالدقائق')}</p>
+      <Glide className="segmented" role="radiogroup" label={t('مؤقت النوم، بالدقائق')} index={RESTS.indexOf(value)}>
+        {RESTS.map((r) => (
+          <button key={r} data-g className="num" role="radio" aria-checked={value === r} onClick={() => onChange(r)}>{r === 0 ? t('بلا') : r === 'surah' ? t('السورة') : num(r)}</button>
+        ))}
+      </Glide>
+    </div>
+  )
+}
+
 export function ListenSheet() {
   const asked = useStore(listening)
   const reach = useStore(reached)
   const { reciter } = useStore(settings)
   const from = asked && asked !== 'change' ? asked.from : 0
+  const [rest, setRest] = useState<Rest>(0)
+  // The times of the ayat are fetched ahead, so that a surah can begin at once from any ayah.
+  useEffect(() => {
+    const { whole } = reciterOf(reciter)
+    if (asked && whole) loadTiming(whole).catch(() => {})
+  }, [asked, reciter])
+  useEffect(() => {
+    if (asked && asked !== 'change' && asked.reach) reached.set(asked.reach)
+  }, [asked])
   const start = () => {
     player$.play(from, lastOf(from, reach))
+    sleep.set(rest === 'surah' ? rest : rest ? Date.now() + rest * 60_000 : null)
     close()
   }
   return (
-    <Sheet tall open={asked !== null} onClose={close} title={t('اختر القارئ')}>
+    <Sheet tall open={asked !== null} onClose={close} title={from && asked !== 'change' && asked?.reach ? surahTitle(placeOf(from).surah) : t('اختر القارئ')}>
       {from > 0 && (
         <>
           <Glide className="segmented" role="radiogroup" label={t('مدى الاستماع')} index={REACH.findIndex(([id]) => id === reach)}>
@@ -91,6 +140,8 @@ export function ListenSheet() {
           <button className="btn block" onClick={start}><Play size={18} fill="currentColor" aria-hidden />{t('استمع بصوت {0}', reciterName(reciter))}</button>
         </>
       )}
+      <Practice />
+      {from > 0 && <SleepTimer value={rest} onChange={setRest} />}
       <ReciterList onChosen={from ? start : () => { player$.reload(); close() }} />
     </Sheet>
   )

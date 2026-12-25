@@ -1,57 +1,22 @@
+import { num } from './format'
 import { t } from './i18n'
-import { AYAT, placeOf, surahTitle } from './quran'
+import { AYAT, loadTiming, placeOf, surahTitle, type Surah } from './quran'
+import { reciterName, reciterOf } from './reciters'
 import { settings } from './state'
 import { createStore } from './store'
-import { num } from './format'
 
-/** Every one of these has been checked: all 6236 ayat are there, and none is cut short. */
-export const RECITERS: readonly { id: string; name: string; style?: string }[] = [
-  { id: 'Alafasy_128kbps', name: t('مشاري العفاسي') },
-  { id: 'Husary_128kbps', name: t('محمود خليل الحصري') },
-  { id: 'Husary_128kbps_Mujawwad', name: t('محمود خليل الحصري'), style: t('مجوّد') },
-  { id: 'Minshawy_Murattal_128kbps', name: t('محمد صديق المنشاوي') },
-  { id: 'Minshawy_Mujawwad_192kbps', name: t('محمد صديق المنشاوي'), style: t('مجوّد') },
-  { id: 'Abdul_Basit_Murattal_192kbps', name: t('عبد الباسط عبد الصمد') },
-  { id: 'Abdul_Basit_Mujawwad_128kbps', name: t('عبد الباسط عبد الصمد'), style: t('مجوّد') },
-  { id: 'Mohammad_al_Tablaway_128kbps', name: t('محمد الطبلاوي') },
-  { id: 'MaherAlMuaiqly128kbps', name: t('ماهر المعيقلي') },
-  { id: 'Abdurrahmaan_As-Sudais_192kbps', name: t('عبد الرحمن السديس') },
-  { id: 'Saood_ash-Shuraym_128kbps', name: t('سعود الشريم') },
-  { id: 'Yasser_Ad-Dussary_128kbps', name: t('ياسر الدوسري') },
-  { id: 'Nasser_Alqatami_128kbps', name: t('ناصر القطامي') },
-  { id: 'Abu_Bakr_Ash-Shaatree_128kbps', name: t('أبو بكر الشاطري') },
-  { id: 'ahmed_ibn_ali_al_ajamy_128kbps', name: t('أحمد العجمي') },
-  { id: 'Hudhaify_128kbps', name: t('علي الحذيفي') },
-  { id: 'Muhammad_Ayyoub_128kbps', name: t('محمد أيوب') },
-  { id: 'Ghamadi_40kbps', name: t('سعد الغامدي') },
-  { id: 'Ali_Jaber_64kbps', name: t('علي جابر') },
-  { id: 'Abdullaah_3awwaad_Al-Juhaynee_128kbps', name: t('عبد الله الجهني') },
-  { id: 'Salah_Al_Budair_128kbps', name: t('صلاح البدير') },
-  { id: 'Muhsin_Al_Qasim_192kbps', name: t('عبد المحسن القاسم') },
-  { id: 'Fares_Abbad_64kbps', name: t('فارس عباد') },
-  { id: 'Hani_Rifai_192kbps', name: t('هاني الرفاعي') },
-  { id: 'Abdullah_Basfar_192kbps', name: t('عبد الله بصفر') },
-  { id: 'Muhammad_Jibreel_128kbps', name: t('محمد جبريل') },
-  { id: 'Salaah_AbdulRahman_Bukhatir_128kbps', name: t('صلاح بو خاطر') },
-  { id: 'Ibrahim_Akhdar_32kbps', name: t('إبراهيم الأخضر') },
-  { id: 'Sahl_Yassin_128kbps', name: t('سهل ياسين') },
-  { id: 'Yaser_Salamah_128kbps', name: t('ياسر سلامة') },
-  { id: 'Akram_AlAlaqimy_128kbps', name: t('أكرم العلاقمي') },
-  { id: 'Ali_Hajjaj_AlSuesy_128kbps', name: t('علي حجاج السويسي') },
-  { id: 'Muhammad_AbdulKareem_128kbps', name: t('محمد عبد الكريم') },
-  { id: 'Karim_Mansoori_40kbps', name: t('كريم منصوري') },
-  { id: 'aziz_alili_128kbps', name: t('عزيز عليلي') },
-  { id: 'Husary_Muallim_128kbps', name: t('محمود خليل الحصري'), style: t('معلّم') },
-  { id: 'Ayman_Sowaid_64kbps', name: t('أيمن سويد'), style: t('معلّم') },
-]
-export const reciterOf = (id: string) => RECITERS.find((r) => r.id === id) ?? RECITERS[0]
-export const reciterName = (id: string) => {
-  const r = reciterOf(id)
-  return r.style ? t('{0}، {1}', r.name, r.style) : r.name
-}
+/**
+ * Two ways to recite, behind one player.
+ *
+ * A whole surah plays from one file, as music apps play a song: it goes on with the screen off, and the lock screen shows
+ * the surah, its cover, its length and a slider. The times of its ayat, shipped with the app, tell which one is being heard.
+ *
+ * Separate ayat play one file after another. They serve what a single file cannot do exactly: stopping at the end of a page
+ * or of some ayat, and hearing each ayah several times.
+ */
 
 /** Opens the list of reciters from anywhere: with an ayah to begin a recitation, or `change` for the one being heard. */
-export const listening = createStore<{ from: number } | 'change' | null>(null)
+export const listening = createStore<{ from: number; reach?: 'surah' } | 'change' | null>(null)
 
 export interface AudioState {
   /** Ayah being recited, or null when the player is closed. */
@@ -63,55 +28,221 @@ export interface AudioState {
   loading: boolean
   error: boolean
   repeat: boolean
-  /** 0 to 1 within the current ayah. */
+  /** Which hearing of this ayah it is, from 1, when each ayah is repeated. */
+  turn: number
+  /** True when a whole surah plays from one file. */
+  surah: boolean
+  /** 0 to 1 within the surah, or within the ayah when ayat play one by one. */
   at: number
+  /** Seconds of the surah, or 0 while unknown. */
+  length: number
 }
-const idle: AudioState = { id: null, until: 0, from: 0, playing: false, loading: false, error: false, repeat: false, at: 0 }
+const idle: AudioState = { id: null, until: 0, from: 0, playing: false, loading: false, error: false, repeat: false, turn: 1, surah: false, at: 0, length: 0 }
 export const audio = createStore<AudioState>(idle)
 const patch = (p: Partial<AudioState>) => audio.set((s) => ({ ...s, ...p }))
 
+/** When to stop by itself: a moment in time, the end of the surah, or never. */
+export const sleep = createStore<number | 'surah' | null>(null)
+
 const pad = (n: number) => String(n).padStart(3, '0')
-const urlOf = (id: number) => {
+const lastOf = (s: Surah) => s.first + s.ayat - 1
+const ayahUrl = (id: number) => {
   const { surah, ayah } = placeOf(id)
   return `https://everyayah.com/data/${reciterOf(settings.get().reciter).id}/${pad(surah.n)}${pad(ayah)}.mp3`
 }
+const surahUrl = (whole: string, n: number) => `https://cdn.mp3quran.net/audio/${whole}/${pad(n)}.mp3`
 
 let player: HTMLAudioElement | null = null
 let ahead: HTMLAudioElement | null = null
 /** True while the opening basmala of a surah is heard before its first ayah. */
 let opening = false
 let retried = false
+/** Start of every ayah of the surah being heard, in milliseconds, once known. */
+let marks: number[] | null = null
+/** The ayah to begin from, while the file or its times are still on their way. */
+let pending = 0
+/** Where the file was a moment ago, to notice that it has begun again. */
+let last = 0
+/** Raised with every new file, so that late answers for an older one are dropped. */
+let ticket = 0
+/** Reciters whose whole surahs could not be reached in this visit. */
+const unreachable = new Set<string>()
 
 function element(): HTMLAudioElement {
   if (player) return player
   const el = new Audio()
   player = el
   el.preload = 'auto'
-  el.addEventListener('playing', () => patch({ playing: true, loading: false, error: false }))
+  // On iPhone this makes it a recitation, not a sound effect: it plays with the silent switch on and with the screen off.
+  const session = (navigator as { audioSession?: { type: string } }).audioSession
+  if (session) session.type = 'playback'
+  el.addEventListener('playing', () => {
+    el.playbackRate = settings.get().rate
+    patch({ playing: true, loading: false, error: false })
+    // iPhone only listens to controls that are set once the sound has begun.
+    controls()
+    position()
+  })
   el.addEventListener('waiting', () => patch({ loading: true }))
   el.addEventListener('pause', () => {
     if (!el.ended) patch({ playing: false })
   })
-  el.addEventListener('timeupdate', () => {
-    if (!opening && el.duration > 0) patch({ at: el.currentTime / el.duration })
+  el.addEventListener('loadedmetadata', begin)
+  el.addEventListener('seeked', () => {
+    last = el.currentTime
+    if (!pending) el.muted = false
+    position()
   })
+  el.addEventListener('timeupdate', () => (audio.get().surah ? followSurah() : followAyah()))
   el.addEventListener('ended', () => {
-    const { id } = audio.get()
+    const { id, turn, surah } = audio.get()
     if (id === null) return
-    if (opening) start(id, false)
-    else step(1)
+    if (surah) finishSurah()
+    else if (opening) startAyah(id, false)
+    else if (turn < settings.get().each) again(turn + 1)
+    else if (!due()) step(1)
   })
   el.addEventListener('error', () => {
-    const { id } = audio.get()
+    const { id, surah } = audio.get()
     if (id === null || !el.getAttribute('src')) return
     if (!retried) {
       retried = true
+      const mine = ticket
       window.setTimeout(() => {
-        if (audio.get().id === id) start(id, opening)
+        if (ticket !== mine) return
+        if (surah) startSurah(id)
+        else startAyah(id, opening)
       }, 1200)
+    } else if (surah && navigator.onLine) {
+      // The other source has the same reciter, ayah by ayah.
+      unreachable.add(reciterOf(settings.get().reciter).whole ?? '')
+      startAyah(id, false)
     } else patch({ playing: false, loading: false, error: true })
   })
   return el
+}
+
+const load = (el: HTMLAudioElement, url: string) => {
+  el.src = url
+  // A new source starts at the default speed, so the chosen one is made the default.
+  el.defaultPlaybackRate = el.playbackRate = settings.get().rate
+  sound(el)
+}
+const sound = (el: HTMLAudioElement) =>
+  el.play().catch((e: unknown) => {
+    // Superseded by a newer request, which reports for itself.
+    if ((e as DOMException).name === 'AbortError') return
+    if ((e as DOMException).name === 'NotAllowedError') patch({ playing: false, loading: false })
+  })
+
+/** Picks the way to recite from this ayah on. */
+function open(id: number) {
+  const { whole } = reciterOf(settings.get().reciter)
+  const { surah } = placeOf(id)
+  if (whole && !unreachable.has(whole) && settings.get().each === 1 && audio.get().until >= lastOf(surah)) startSurah(id)
+  else startAyah(id)
+}
+
+/* ---------- a whole surah ---------- */
+
+function startSurah(id: number) {
+  const el = element()
+  const { surah, ayah } = placeOf(id)
+  const whole = reciterOf(settings.get().reciter).whole ?? ''
+  const { until, repeat, id: was, surah: before } = audio.get()
+  if (was !== id || !before) retried = false
+  const mine = ++ticket
+  opening = false
+  marks = null
+  last = 0
+  pending = ayah > 1 ? ayah : 0
+  patch({ id, surah: true, loading: true, error: false, turn: 1, at: 0, length: 0 })
+  loadTiming(whole).then(
+    (all) => {
+      if (ticket !== mine) return
+      marks = all[surah.n - 1]
+      if (marks || !pending) begin()
+      else startAyah(id)
+    },
+    () => {
+      // Without the times the surah is still heard from its start, but it cannot begin in the middle.
+      if (ticket === mine && pending) startAyah(id)
+    },
+  )
+  // Nothing is heard before the wanted ayah. The sound itself must start now, while the tap still counts.
+  el.muted = pending > 0
+  // iPhone gives the sound away for good when a file ends with the screen off. A file that loops never ends:
+  // the next one takes its place just before.
+  el.loop = until > lastOf(surah) || repeat
+  load(el, surahUrl(whole, surah.n))
+  announce(id)
+}
+
+/** Goes to the wanted ayah as soon as both the file and the times are here. */
+function begin() {
+  const el = element()
+  if (pending && marks && el.readyState >= 1) {
+    el.currentTime = marks[pending - 1] / 1000
+    pending = 0
+  }
+  position()
+}
+
+function followSurah() {
+  const el = element()
+  const { id } = audio.get()
+  const { currentTime: t, duration: d } = el
+  if (id === null || pending || el.seeking || !(d > 0)) return
+  const wrapped = last > d - 2.5 && t < last - 2
+  last = t
+  if (wrapped || (el.loop && d - t < 0.28)) return finishSurah()
+  const { surah } = placeOf(id)
+  let now = id
+  if (marks) {
+    let k = 0
+    while (k + 1 < surah.ayat && marks[k + 1] <= t * 1000 + 60) k++
+    now = surah.first + k
+  }
+  if (now !== id && due()) return
+  patch({ id: now, at: t / d, length: d })
+}
+
+function finishSurah() {
+  const { id, until, from, repeat } = audio.get()
+  if (id === null) return
+  const end = lastOf(placeOf(id).surah)
+  if (sleep.get() === 'surah') {
+    sleep.set(null)
+    player$.stop()
+  } else if (due()) return
+  else if (until > end) open(end + 1)
+  else if (repeat) open(from)
+  else player$.stop()
+}
+
+/** To the surah after or before this one, for the lock screen and headphones. */
+function hop(by: 1 | -1) {
+  const { id } = audio.get()
+  if (id === null) return
+  const el = element()
+  const { surah } = placeOf(id)
+  // As with songs, the first step back returns to the beginning.
+  if (by < 0 && el.currentTime > 6) return void (el.currentTime = 0)
+  const to = by > 0 ? lastOf(surah) + 1 : placeOf(Math.max(1, surah.first - 1)).surah.first
+  if (to > AYAT) return
+  const { until, from } = audio.get()
+  patch({ until: Math.max(until, lastOf(placeOf(to).surah)), from: Math.min(from, to) })
+  open(to)
+}
+
+/* ---------- ayah by ayah ---------- */
+
+/** Hears the same ayah once more, from the file already here. */
+function again(turn: number) {
+  const el = element()
+  patch({ turn, at: 0 })
+  el.currentTime = 0
+  void sound(el)
 }
 
 /** Every surah but the first (where it is an ayah) and at-Tawbah (which has none) opens with the basmala. */
@@ -120,47 +251,106 @@ const opensWithBasmala = (id: number) => {
   return ayah === 1 && surah.n !== 1 && surah.n !== 9
 }
 
-function start(id: number, basmala = opensWithBasmala(id)) {
+function startAyah(id: number, basmala = opensWithBasmala(id)) {
   const el = element()
-  if (audio.get().id !== id) retried = false
+  ticket++
+  if (audio.get().id !== id || audio.get().surah) retried = false
   opening = basmala
-  patch({ id, loading: true, error: false, at: 0 })
-  el.src = urlOf(basmala ? 1 : id)
-  el.play().catch((e: unknown) => {
-    // Superseded by a newer request, which reports for itself.
-    if ((e as DOMException).name === 'AbortError') return
-    if ((e as DOMException).name === 'NotAllowedError') patch({ playing: false, loading: false })
-  })
+  pending = 0
+  marks = null
+  el.muted = el.loop = false
+  patch({ id, surah: false, loading: true, error: false, turn: 1, at: 0, length: 0 })
+  load(el, ayahUrl(basmala ? 1 : id))
   const next = basmala ? id : id + 1
   if (next <= audio.get().until) {
     ahead ??= new Audio()
     ahead.preload = 'auto'
-    ahead.src = urlOf(next)
+    ahead.src = ayahUrl(next)
   }
   announce(id)
 }
 
+function followAyah() {
+  const el = element()
+  if (!opening && el.duration > 0) patch({ at: el.currentTime / el.duration })
+}
+
+function step(by: 1 | -1, asked = false) {
+  const { id, until, from, repeat } = audio.get()
+  if (id === null) return
+  const to = id + by
+  if (asked) {
+    if (to < 1 || to > AYAT) return
+    // Skipping past the end carries on instead of stopping dead.
+    patch({ until: Math.max(until, to), from: Math.min(from, to) })
+    startAyah(to)
+  } else if (to <= until) {
+    if (placeOf(to).ayah === 1) open(to)
+    else startAyah(to)
+  } else if (repeat) open(from)
+  else player$.stop()
+}
+
+/* ---------- both ---------- */
+
+/** Ends for the night between two ayat, never in the middle of one. */
+function due(): boolean {
+  const at = sleep.get()
+  if (typeof at !== 'number' || Date.now() < at) return false
+  sleep.set(null)
+  player$.pause()
+  return true
+}
+
 export const player$ = {
   play(from: number, until = from) {
-    patch({ from, until: Math.min(Math.max(until, from), AYAT), repeat: audio.get().repeat })
-    start(from)
+    patch({ from, until: Math.min(Math.max(until, from), AYAT) })
+    open(from)
   },
-  toggle() {
+  resume() {
     const s = audio.get()
     if (s.id === null) return
-    if (s.error) start(s.id)
-    else if (s.playing) element().pause()
-    else void element().play().catch(() => patch({ playing: false }))
+    if (s.error) open(s.id)
+    else void sound(element())
   },
-  next: () => step(1, true),
-  previous: () => step(-1, true),
-  repeat: () => patch({ repeat: !audio.get().repeat }),
+  pause() {
+    if (audio.get().id !== null) element().pause()
+  },
+  toggle: () => (audio.get().playing ? player$.pause() : player$.resume()),
+  /** To the ayah after or before. */
+  step(by: 1 | -1) {
+    const { id, surah: whole } = audio.get()
+    if (id === null) return
+    if (!whole) return step(by, true)
+    const to = id + by
+    if (to < 1 || to > AYAT) return
+    const { surah, ayah } = placeOf(to)
+    if (surah !== placeOf(id).surah || !marks) return hop(by)
+    element().currentTime = marks[ayah - 1] / 1000
+    patch({ id: to })
+  },
+  /** To a place in the surah, 0 to 1. */
+  seek(at: number) {
+    const el = element()
+    if (!audio.get().surah || !(el.duration > 0) || pending) return
+    // The very end belongs to the next surah.
+    el.currentTime = Math.min(at * el.duration, el.duration - 1)
+    patch({ at })
+  },
+  repeat() {
+    const { repeat, surah, id, until } = audio.get()
+    patch({ repeat: !repeat })
+    if (surah && id !== null) element().loop = !repeat || until > lastOf(placeOf(id).surah)
+  },
   /** Applies a newly chosen reciter from the current ayah on. */
   reload() {
     const { id } = audio.get()
-    if (id !== null) start(id, false)
+    if (id !== null) open(id)
   },
   stop() {
+    ticket++
+    pending = 0
+    sleep.set(null)
     if (player) {
       player.pause()
       player.removeAttribute('src')
@@ -174,47 +364,63 @@ export const player$ = {
   },
 }
 
-function step(by: 1 | -1, asked = false) {
-  const { id, until, from, repeat } = audio.get()
-  if (id === null) return
-  const to = id + by
-  if (asked) {
-    if (to < 1 || to > AYAT) return
-    // Skipping past the end carries on instead of stopping dead.
-    patch({ until: Math.max(until, to), from: Math.min(from, to) })
-    start(to)
-  } else if (to <= until) start(to)
-  else if (repeat) start(from)
-  else player$.stop()
-}
-
-/** Puts the recitation on the lock screen, in the Dynamic Island and on headphones' controls. */
+/** Puts the recitation on the lock screen, in the Dynamic Island and on headphones' controls: the surah, the reciter and the cover of the surah. */
 function announce(id: number) {
   if (!('mediaSession' in navigator)) return
   const { surah, ayah } = placeOf(id)
-  const ms = navigator.mediaSession
-  ms.metadata = new MediaMetadata({
-    title: t('{0}، الآية {1}', surahTitle(surah), num(ayah)),
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: audio.get().surah ? surahTitle(surah) : t('{0}، الآية {1}', surahTitle(surah), num(ayah)),
     artist: reciterName(settings.get().reciter),
     album: t('هداية'),
-    artwork: [
-      { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
-      { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-    ],
+    artwork: [{ src: new URL(`/art/${pad(surah.n)}.jpg`, location.origin).href, sizes: '800x800', type: 'image/jpeg' }],
   })
-  const on = (action: MediaSessionAction, fn: () => void) => {
+  controls()
+}
+function controls() {
+  if (!('mediaSession' in navigator)) return
+  const { surah } = audio.get()
+  const on = (action: MediaSessionAction, fn: MediaSessionActionHandler | null) => {
     try {
-      ms.setActionHandler(action, fn)
+      navigator.mediaSession.setActionHandler(action, fn)
     } catch {
       /* Older browsers know fewer actions. */
     }
   }
-  on('play', () => player$.toggle())
-  on('pause', () => player$.toggle())
+  on('play', () => player$.resume())
+  on('pause', () => player$.pause())
   on('stop', () => player$.stop())
-  on('nexttrack', () => player$.next())
-  on('previoustrack', () => player$.previous())
+  on('nexttrack', () => (surah ? hop(1) : step(1, true)))
+  on('previoustrack', () => (surah ? hop(-1) : step(-1, true)))
+  on('seekto', surah ? (e) => e.seekTime !== undefined && player$.seek(e.seekTime / element().duration) : null)
+  // Left out on purpose: with these, phones show ten-second jumps in place of the next and the previous surah.
+  on('seekbackward', null)
+  on('seekforward', null)
 }
+/** The length and the place of the surah for the slider of the lock screen. */
+function position() {
+  if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return
+  const el = element()
+  try {
+    if (audio.get().surah && Number.isFinite(el.duration) && el.duration > 0) navigator.mediaSession.setPositionState({ duration: el.duration, playbackRate: el.playbackRate, position: Math.min(el.currentTime, el.duration) })
+    else navigator.mediaSession.setPositionState()
+  } catch {
+    /* Some browsers refuse a state between two files. */
+  }
+}
+
+let each = settings.get().each
+settings.subscribe(() => {
+  const s = settings.get()
+  if (player && player.playbackRate !== s.rate) {
+    player.defaultPlaybackRate = player.playbackRate = s.rate
+    position()
+  }
+  const more = s.each > 1 && each === 1
+  each = s.each
+  // Repeating each ayah needs the separate files.
+  const { id, surah } = audio.get()
+  if (more && surah && id !== null) startAyah(id, false)
+})
 audio.subscribe(() => {
   if ('mediaSession' in navigator && audio.get().id !== null) navigator.mediaSession.playbackState = audio.get().playing ? 'playing' : 'paused'
 })

@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["live.mjs", "livepage.mjs", "touch.mjs ar", "touch.mjs en", "turn.mjs 3", "glass.mjs", "first.mjs"]
+        run: ["new.mjs chromium audio,practice", "new.mjs webkit audio,practice", "new.mjs firefox audio,practice", "ink.mjs day light", "ink.mjs eve auto", "ink.mjs night auto", "turn.mjs 3", "turn.mjs 3 again", "turn.mjs 0,2,4,5", "touch.mjs ar", "touch.mjs en"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,10 +20,14 @@ jobs:
       - run: npm ci
       - if: matrix.run == 'checks'
         run: npx tsc -b && npx oxlint src shared api server tests && npx vitest run && npm audit --omit=dev
+      - if: contains(matrix.run, 'webkit') || contains(matrix.run, 'firefox')
+        run: npx playwright-core install --with-deps $(echo '${{ matrix.run }}' | cut -d' ' -f2)
       - if: matrix.run != 'checks'
         run: npm run build && (nohup npx vite preview --port 5180 --strictPort > preview.log 2>&1 &) && sleep 4
+      - if: contains(matrix.run, 'firefox')
+        run: sudo apt-get install -y -qq pulseaudio > /dev/null && pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=out
       - if: matrix.run != 'checks'
-        run: BASE=https://hidaya-pearl.vercel.app SLOW=2 node ios/${{ matrix.run }}
+        run: node ios/${{ matrix.run }}
       - id: name
         if: always()
         run: echo "n=$(echo '${{ matrix.run }}' | tr ' ./,' '----')" >> $GITHUB_OUTPUT
@@ -37,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["icon"]
+        run: ["icon", "lock"]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -58,7 +62,7 @@ jobs:
         run: |
           cd ios/ui && xcodegen -q
           mkdir -p ../../shots; (xcrun simctl io $UDID recordVideo --codec h264 -f ../../shots/v.mov > /dev/null 2>&1 & echo $! > pid)
-          xcodebuild test -project Tap.xcodeproj -scheme Tap -destination "id=$UDID" -resultBundlePath r.xcresult > x.log 2>&1 || true
+          xcodebuild test -project Tap.xcodeproj -scheme Tap -destination "id=$UDID" -only-testing:Tap/${{ matrix.run }} -resultBundlePath r.xcresult > x.log 2>&1 || true
           kill -INT $(cat pid) || true; sleep 4
           echo "node ios"; grep -E "^TAP|error:|Failing|TEST (FAILED|SUCC)|failed" x.log | head -200
           mkdir -p ../../shots && xcrun xcresulttool export attachments --path r.xcresult --output-path ../../shots || true

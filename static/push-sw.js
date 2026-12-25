@@ -30,3 +30,9 @@ self.addEventListener('notificationclick', (event) => {
     }),
   )
 })
+
+// Versions before 2.7 reload by themselves once a new worker takes over, and they wait for it to do so.
+// From 2.7 on the page decides when, and says so by leaving this mark.
+self.addEventListener('install', (event) => {
+  event.waitUntil(self.caches.has('own-updates').then((own) => (own ? undefined : self.skipWaiting())))
+})
