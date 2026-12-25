@@ -37,6 +37,14 @@ const jobs = [
     await p.mouse.move(1200, 200); await p.mouse.down(); await p.mouse.move(900, 220, { steps: 10 }); await w(100); await shot(5); await p.mouse.move(300, 260, { steps: 10 }); await p.mouse.up(); await w(1500); ok('and back', url() === '/mushaf/51', url())
   }),
   () => one('ls', { width: 844, height: 390 }, { paper: 'sepia' }, 50, true, async ({ T, w, shot, url }) => { await path(T, w, [[60, 200], [330, 190]]); await w(150); await shot(1); await T('touchMove', 700, 190); await T('touchEnd'); await w(1500); ok('lying phone', url() === '/mushaf/51', url()) }),
+  () => one('mn', phone, { paper: 'light' }, 50, true, async ({ p, T, w, shot, url }) => {
+    p.on('framenavigated', (f) => console.log('  moved', f.url()))
+    await T('touchStart', 200, 300); await w(700); await T('touchEnd'); await w(700); await shot(1); console.log('  menu', await p.locator('.pop').count())
+    for (let i = 0; i < 4; i++) { await path(T, w, [[60, 500], [250, 500]], 4); await T('touchEnd'); await w(60) }
+    await w(1500); await shot(2); ok('swipes over the menu stay in the mushaf', /^\/mushaf\/5\d$/.test(url()), p.url())
+    for (let i = 0; i < 4; i++) { await path(T, w, [[340, 300], [100, 305]], 4); await T('touchEnd'); await w(60) }
+    await w(1500); ok('and back', /^\/mushaf\//.test(url()), p.url())
+  }),
 ]
 const only = process.argv[2]
 for (const [i, j] of jobs.entries()) if (!only || only.split(',').includes(String(i))) await j().catch((e) => console.log('FAIL', i, e.message.split('\n')[0]))

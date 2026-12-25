@@ -3,7 +3,7 @@
 .sky { z-index: -1; overflow: hidden; }
 .sky canvas { opacity: 0; transition: opacity 0.8s; }
 /* The brighter the hour, the more the scene steps back behind the words. */
-.sky::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(6 14 44 / 0.2), rgb(6 14 44 / 0.32) 40%, rgb(6 14 44 / 0.44) 78%); opacity: var(--day, 1); }
+.sky::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(6 14 44 / 0.23), rgb(6 14 44 / 0.35) 40%, rgb(6 14 44 / 0.44) 78%); opacity: var(--day, 1); }
 .sky .shade { position: absolute; inset: 0; background: rgb(6 10 28); opacity: 0; transition: opacity 0.5s ease; }
 
 /* ---------- layers ---------- */
