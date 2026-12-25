@@ -1,9 +1,10 @@
 import { t } from '../lib/i18n'
 import { X } from 'lucide-react'
-import { animate, AnimatePresence, motion, useMotionValue, useMotionValueEvent, usePresence, useReducedMotion, useTransform } from 'motion/react'
+import { AnimatePresence, motion, useMotionValue, useMotionValueEvent, usePresence, useReducedMotion, useTransform } from 'motion/react'
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { steady } from './calm'
+import { carry, halt } from './carry'
 import { project, rubber, speedometer } from './physics'
 import { pushed } from './pushed'
 
@@ -77,19 +78,32 @@ interface Shown {
   /** Fills the screen and pushes the app back, for lists to walk through. */
   tall?: boolean
 }
-const RISE = { type: 'spring', bounce: 0, duration: 0.46 } as const
+const RISE = { duration: 0.46 }
 
 /** Follows the finger from its header, and from its content once that is scrolled to the top. */
 function Panel({ title, onClose, children, tall = false }: Shown) {
   const ref = useModal(onClose)
+  const scrim = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const id = useId()
   const [present, remove] = usePresence()
   const calm = useReducedMotion()
   const y = useMotionValue(window.innerHeight)
   const height = useRef(window.innerHeight)
+  /** The speed the finger left the sheet with. */
+  const speed = useRef(0)
   const open = (v: number) => 1 - Math.min(1, Math.max(0, v / height.current))
   const opacity = useTransform(y, open)
+  /** Everything that moves with the sheet: itself, the shade behind it, and the app it pushes back. */
+  const parts = () => {
+    const stage = tall && !calm ? document.querySelector('.stage') : null
+    return [
+      { el: ref.current, at: (v: number) => ({ transform: `translateY(${v}px)` }) },
+      { el: scrim.current, at: (v: number) => ({ opacity: open(v) }) },
+      { el: stage, at: (v: number) => ({ transform: `scale(${1 - open(v) * 0.07})` }) },
+      { el: stage, at: (v: number) => ({ borderRadius: `${open(v) * 34}px` }) },
+    ]
+  }
   const grab = useRef<{ from: number; at: number; speed: ReturnType<typeof speedometer> } | null>(null)
 
   useMotionValueEvent(y, 'change', (v) => {
@@ -100,13 +114,14 @@ function Panel({ title, onClose, children, tall = false }: Shown) {
     height.current = (ref.current?.offsetHeight ?? window.innerHeight) + 16
     if (present) {
       if (y.get() > height.current) y.jump(height.current)
-      animate(y, 0, calm ? { duration: 0 } : RISE)
+      carry(y, 0, calm ? { duration: 0 } : RISE, parts())
       return
     }
-    const speed = y.getVelocity()
-    const run = animate(y, height.current, { ...RISE, duration: calm ? 0 : 0.36, velocity: Math.max(0, speed) })
-    void run.then(() => remove?.())
-    return () => run.stop()
+    let live = true
+    carry(y, height.current, { duration: calm ? 0 : 0.36, velocity: Math.max(0, speed.current) }, parts(), () => live && remove?.())
+    return () => {
+      live = false
+    }
     // Runs when the sheet arrives and when it leaves.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [present])
@@ -118,7 +133,8 @@ function Panel({ title, onClose, children, tall = false }: Shown) {
   )
 
   const take = (at: number) => {
-    y.stop()
+    halt(y)
+    speed.current = 0
     grab.current = { from: y.get(), at, speed: speedometer() }
   }
   const pull = (at: number) => {
@@ -133,10 +149,11 @@ function Panel({ title, onClose, children, tall = false }: Shown) {
     const g = grab.current
     if (!g) return
     grab.current = null
-    const speed = g.speed.read()
+    const thrown = g.speed.read()
+    speed.current = thrown
     // Follow the throw: close when it would land past a third of the sheet.
-    if (y.get() + project(speed, 0.995) > height.current / 3 && speed > -80) onClose()
-    else animate(y, 0, { ...RISE, bounce: 0.14, velocity: speed })
+    if (y.get() + project(thrown, 0.995) > height.current / 3 && thrown > -80) onClose()
+    else carry(y, 0, { ...RISE, bounce: 0.14, velocity: thrown }, parts())
   }
   const pulls = useRef({ take, pull, drop })
   useEffect(() => {
@@ -186,7 +203,7 @@ function Panel({ title, onClose, children, tall = false }: Shown) {
 
   return (
     <>
-      <motion.div className="scrim" style={{ opacity, pointerEvents: present ? 'auto' : 'none' }} onClick={onClose} />
+      <motion.div ref={scrim} className="scrim" style={{ opacity, pointerEvents: present ? 'auto' : 'none' }} onClick={onClose} />
       <motion.div ref={ref} className={tall ? 'sheet tall' : 'sheet'} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} style={{ y }}>
         <header
           onPointerDown={(e) => {
