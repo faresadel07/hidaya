@@ -1,5 +1,5 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, useVelocity } from 'motion/react'
-import { useEffect, useLayoutEffect, useRef, type AriaRole, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type AriaRole, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from 'react'
 import { buzz } from '../lib/state'
 import { steady } from './calm'
 import { rubber, speedometer } from './physics'
@@ -28,8 +28,8 @@ interface Touch {
 
 /**
  * A row of options with one lens over the chosen one. Press anywhere and slide: the lens follows
- * the finger across the options, and lifting the finger chooses. A plain tap stays a plain click,
- * so links, keyboards and screen readers work as they always do. Options carry `data-g`.
+ * the finger across the options, and lifting the finger chooses. Links, keyboards, mice and screen readers
+ * go through plain clicks, as they always do. Options carry `data-g`.
  */
 export function Glide({ as = 'div', className, index, role, label, style, clear = false, children }: Props) {
   const box = useRef<HTMLElement>(null)
@@ -64,6 +64,7 @@ export function Glide({ as = 'div', className, index, role, label, style, clear 
 
   const touch = useRef<Touch | null>(null)
   const swallow = useRef(0)
+  const chosen = useRef<HTMLElement | null>(null)
   const now = useRef(index)
   const meter = useRef(speedometer())
   const options = () => [...(box.current?.querySelectorAll<HTMLElement>('[data-g]') ?? [])].filter((n) => !n.closest('.twin'))
@@ -244,14 +245,14 @@ export function Glide({ as = 'div', className, index, role, label, style, clear 
         if (!d || e.pointerId !== d.id) return
         const n = options()[d.over]
         drop()
-        if (!d.moved) {
-          // The click that follows chooses; the lens is already on its way there.
-          if (index >= 0) place(d.over, {})
-        } else {
-          swallow.current = performance.now() + 350
-          if (index >= 0) place(d.over, { velocity: meter.current.read() })
-          if (n && d.over !== index) n.click()
-        }
+        const finger = e.pointerType !== 'mouse'
+        // The lens is already on its way there.
+        if (index >= 0) place(d.over, d.moved ? { velocity: meter.current.read() } : {})
+        if (d.moved || finger) swallow.current = performance.now() + 350
+        const take = n && (!d.moved || d.over !== index) ? n : null
+        // A finger chooses as it leaves, below. Safari takes the lens that appears under it for a hover and would keep the click for a second tap.
+        if (finger) chosen.current = take
+        else if (d.moved) take?.click()
         window.setTimeout(() => {
           if (touch.current) return
           light(-1)
@@ -259,7 +260,15 @@ export function Glide({ as = 'div', className, index, role, label, style, clear 
           if (index >= 0 && now.current !== d.over) place(now.current, {})
         }, 260)
       }}
+      onTouchEnd={(e: TouchEvent) => {
+        const n = chosen.current
+        chosen.current = null
+        if (!n) return
+        if (e.cancelable) e.preventDefault()
+        n.click()
+      }}
       onPointerCancel={() => {
+        chosen.current = null
         if (!touch.current) return
         drop()
         light(-1)
