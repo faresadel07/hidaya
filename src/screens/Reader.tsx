@@ -1,7 +1,8 @@
 import { EN, t } from '../lib/i18n'
 import { Bookmark, BookText, ChevronRight, Copy, Headphones, Image as ImageIcon, List, Minus, Pause, Play, Plus, Search, SlidersHorizontal, UserPlus } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
-import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { animate, AnimatePresence, motion, motionValue, type AnimationPlaybackControls, type MotionValue } from 'motion/react'
+import { memo, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { formatRef, MAX_AYAT } from '../../shared/ref'
 import { audio, listening, player$ } from '../lib/audio'
@@ -13,6 +14,9 @@ import { social } from '../lib/social'
 import { bookmarks, buzz, reading, settings, toggleBookmark } from '../lib/state'
 import { useSelect, useStore } from '../lib/store'
 import { Avatar } from '../ui/bits'
+import { steady } from '../ui/calm'
+import { speedometer } from '../ui/physics'
+import { makeTurn, type Turn } from '../ui/turn'
 import { Glide } from '../ui/Glide'
 import { IndexSheet } from '../ui/IndexSheet'
 import { chrome, Front, isTab, trail, useBack } from '../ui/nav'
@@ -315,57 +319,184 @@ function Book({ page }: { page: number }) {
 
   const go = useCallback((to: number) => navigate(`/mushaf/${Math.min(PAGES, Math.max(1, to))}`, { replace: true }), [navigate])
 
-  // The scroll position follows the address; `atRef` tells our own moves from outside ones.
-  const width = useRef(0)
-  useLayoutEffect(() => {
-    const el = roll.current
-    if (!el) return
-    const jump = () => {
-      if (el.clientWidth === width.current) return
-      width.current = el.clientWidth
-      el.scrollLeft = -atRef.current * el.clientWidth
-    }
-    width.current = 0
-    jump()
-    const o = new ResizeObserver(jump)
-    o.observe(el)
-    return () => o.disconnect()
-  }, [per, layout.data])
-  // A far page has to be in place before the scroll goes to it, or the snapping pulls it to a neighbour.
-  const jumping = useRef<ScrollBehavior | null>(null)
-  useEffect(() => {
-    if (target === atRef.current || !roll.current) return
-    const near = Math.abs(target - atRef.current) === 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    atRef.current = target
-    jumping.current = near ? 'smooth' : 'instant'
-    setAt(target)
-    setSel(null)
-  }, [target, per])
-  useLayoutEffect(() => {
-    const el = roll.current
-    const behavior = jumping.current
-    jumping.current = null
-    if (behavior && el) el.scrollTo({ left: -at * el.clientWidth, behavior })
-  }, [at])
+  // The page follows the address; `atRef` tells our own moves from outside ones.
+  const count = useRef(spreads)
+  const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  /** The sheet in the hand or on its way down. `dir` is 1 for the page after and -1 for the page before. */
+  const sheetOf = useRef<{ dir: 1 | -1; turn: Turn; edge: MotionValue<number>; run?: AnimationPlaybackControls; undo: () => void } | null>(null)
 
-  const settle = useRef(0)
-  const onScroll = () => {
+  const lift = (dir: 1 | -1) => {
     const el = roll.current
-    if (!el || el.clientWidth !== width.current) return
+    const i = atRef.current
+    const spread = (k: number) => el?.querySelector<HTMLElement>(`[data-spread="${k}"]`) ?? null
+    const [here, there] = [spread(i), spread(i + dir)]
+    if (!el || !here || !there) return null
     setSel(null)
-    const i = Math.min(spreads - 1, Math.max(0, Math.round(-el.scrollLeft / el.clientWidth)))
-    if (i !== at) setAt(i)
-    window.clearTimeout(settle.current)
-    settle.current = window.setTimeout(() => {
-      jumping.current = null
-      if (i === atRef.current) return
-      atRef.current = i
-      go(i * per + 1)
-      // Turning a page by hand means reading has begun.
-      if (window.matchMedia('(hover: none)').matches) showBars(false)
-    }, 110)
+    // One page turns away whole. Of an open book the left page turns, and the next one is printed on its back.
+    const [first, second] = dir > 0 ? [here, there] : [there, here]
+    const front = two ? first.lastElementChild! : first
+    const back = two ? second.firstElementChild : null
+    const [a, b] = [front.getBoundingClientRect(), el.getBoundingClientRect()]
+    const turn = makeTurn(el, front, back, { left: a.left - b.left, top: a.top - b.top, width: a.width, height: a.height })
+    // What the sheet stands for is hidden, and the page it uncovers lies right below.
+    const hidden = (two ? (dir > 0 ? here.lastElementChild : here.firstElementChild) : dir > 0 ? here : null) as HTMLElement | null
+    if (hidden) hidden.style.visibility = 'hidden'
+    there.style.zIndex = '2'
+    return {
+      turn,
+      undo: () => {
+        turn.remove()
+        if (hidden) hidden.style.visibility = ''
+        there.style.zIndex = ''
+      },
+    }
   }
-  useEffect(() => () => window.clearTimeout(settle.current), [])
+  /** Takes the sheet by its edge; `height` is where along the page. */
+  const take = (dir: 1 | -1) => {
+    land()
+    const up = lift(dir)
+    if (!up) return null
+    const wide = roll.current!.querySelector<HTMLElement>('.turning .sheet-of')!.offsetWidth
+    const edge = motionValue(dir > 0 ? wide : up.turn.end)
+    return (sheetOf.current = { dir, edge, ...up })
+  }
+  /** The sheet has arrived on the other side, or is back where it was. */
+  const settle = (turned: boolean, byHand: boolean) => {
+    const s = sheetOf.current
+    if (!s) return
+    s.run?.stop()
+    if (!turned) {
+      sheetOf.current = null
+      s.undo()
+      return
+    }
+    const i = atRef.current + s.dir
+    atRef.current = i
+    flushSync(() => setAt(i))
+    sheetOf.current = null
+    s.undo()
+    go(i * per + 1)
+    // Turning a page by hand means reading has begun.
+    if (byHand && window.matchMedia('(hover: none)').matches) showBars(false)
+  }
+  const goal = useRef<{ turned: boolean; byHand: boolean } | null>(null)
+  /** A sheet still falling lies down at once when the next one is taken. */
+  const land = () => {
+    const g = goal.current
+    goal.current = null
+    if (sheetOf.current) settle(g?.turned ?? false, g?.byHand ?? false)
+  }
+  const fall = (turned: boolean, byHand: boolean, lean: number, grip: number, speed: number, duration: number) => {
+    const s = sheetOf.current
+    if (!s) return
+    goal.current = { turned, byHand }
+    const wide = roll.current!.querySelector<HTMLElement>('.turning .sheet-of')!.offsetWidth
+    const to = turned === s.dir > 0 ? s.turn.end : wide
+    const draw = (v: number) => {
+      steady(300)
+      s.turn.set(Math.min(wide, v), lean, grip)
+    }
+    draw(s.edge.get())
+    s.run = animate(s.edge, to, {
+      type: 'spring',
+      bounce: 0,
+      duration,
+      velocity: speed,
+      restDelta: 0.5,
+      onUpdate: draw,
+      onComplete: () => sheetOf.current === s && land(),
+    })
+  }
+  const place = (i: number) => {
+    atRef.current = i
+    setAt(i)
+    setSel(null)
+  }
+
+  // An address from outside: the page beside turns by itself, a far one is simply there.
+  const outside = useEffectEvent((to: number) => {
+    const dir = to - atRef.current
+    if (Math.abs(dir) !== 1 || still() || !front) {
+      land()
+      return place(to)
+    }
+    if (!take(dir as 1 | -1)) return place(to)
+    fall(true, false, -0.12, (roll.current?.clientHeight ?? 700) * 0.8, 0, 0.85)
+  })
+  useEffect(() => {
+    if (target !== atRef.current) outside(target)
+  }, [target, per])
+  // Turning the device in the hand changes what a spread is.
+  useLayoutEffect(() => {
+    if (count.current === spreads) return
+    count.current = spreads
+    sheetOf.current?.run?.stop()
+    sheetOf.current?.undo()
+    sheetOf.current = goal.current = null
+    atRef.current = target
+    setAt(target)
+  }, [spreads, target])
+  useEffect(() => () => sheetOf.current?.run?.stop(), [])
+
+  // The finger on the paper.
+  const hand = useRef<{ id: number; x: number; y: number; taken: boolean; wide: number; lean: number; grip: number; left: number; speed: ReturnType<typeof speedometer> } | null>(null)
+  const marked = useRef(false)
+  const onDown = (e: PointerEvent) => {
+    if (!e.isPrimary || e.button !== 0 || !layout.data) return
+    const r = roll.current!.getBoundingClientRect()
+    hand.current = { id: e.pointerId, x: e.clientX, y: e.clientY, taken: false, wide: r.width, lean: 0, grip: e.clientY - r.top, left: r.left, speed: speedometer() }
+  }
+  const onMove = (e: PointerEvent) => {
+    const h = hand.current
+    if (!h || h.id !== e.pointerId) return
+    if (marked.current) return void (hand.current = null)
+    const [dx, dy] = [e.clientX - h.x, e.clientY - h.y]
+    if (!h.taken) {
+      if (Math.hypot(dx, dy) < 9) return
+      const dir = dx > 0 ? 1 : -1
+      if (Math.abs(dx) < Math.abs(dy) * 1.15 || atRef.current + dir < 0 || atRef.current + dir >= spreads) return void (hand.current = null)
+      h.taken = true
+      e.currentTarget.setPointerCapture(e.pointerId)
+      if (!still() && !take(dir)) return void (hand.current = null)
+      h.x = e.clientX
+      h.wide = roll.current!.querySelector<HTMLElement>('.turning .sheet-of')?.offsetWidth ?? h.wide
+      h.speed.add(e.clientX)
+      return
+    }
+    h.speed.add(e.clientX)
+    const s = sheetOf.current
+    if (!s) return
+    steady(300)
+    // The free edge catches up with the finger and then stays under it.
+    const spine = h.left + (roll.current!.clientWidth + (two ? 0 : h.wide)) / 2
+    const gone = Math.max(0, s.dir * dx)
+    const reach = Math.min(1, gone / 90)
+    const from = s.dir > 0 ? h.wide : -h.wide
+    const at = spine - e.clientX
+    const edge = from + (at - from) * reach * reach * (3 - 2 * reach)
+    h.lean = Math.min(0.34, Math.max(-0.34, ((roll.current!.clientHeight / 2 - h.grip) / roll.current!.clientHeight) * 0.36 + (Math.atan2(dy, Math.max(80, Math.abs(dx))) * s.dir) / 2))
+    s.edge.jump(Math.min(h.wide, Math.max(s.turn.end, edge)))
+    s.turn.set(s.edge.get(), h.lean, h.grip)
+  }
+  const onUp = (e: PointerEvent) => {
+    const h = hand.current
+    if (!h || h.id !== e.pointerId) return
+    hand.current = null
+    if (!h.taken) return
+    swallow.current = performance.now() + 350
+    const speed = e.type === 'pointercancel' ? 0 : h.speed.read()
+    const s = sheetOf.current
+    if (!s) {
+      const dir = e.clientX > h.x ? 1 : -1
+      if (Math.abs(e.clientX - h.x) > 40 && atRef.current + dir >= 0 && atRef.current + dir < spreads) go((atRef.current + dir) * per + 1)
+      return
+    }
+    // A throw decides by itself; otherwise the sheet falls to the side it is nearer to.
+    const onward = s.dir * speed
+    const gone = s.dir * (e.clientX - h.x)
+    const turned = e.type !== 'pointercancel' && (onward > 260 || (onward > -260 && gone > h.wide * 0.32))
+    fall(turned, true, h.lean, h.grip, -speed, 0.62)
+  }
 
   // Looking up one ayah does not move the reader's place; opening a surah or turning a page does.
   const visiting = linked > 0 && !query.has('read')
@@ -428,6 +559,9 @@ function Book({ page }: { page: number }) {
       start = { x: e.touches[0].clientX, y: e.touches[0].clientY, id: Number(node.dataset.a), node }
       timer = window.setTimeout(() => {
         if (!start) return
+        // A sheet already in the hand is not marked.
+        if (sheetOf.current) return
+        marked.current = true
         range = [start.id, start.id]
         last = start.node
         buzz(12)
@@ -463,6 +597,7 @@ function Book({ page }: { page: number }) {
         swallow.current = performance.now() + 400
         marking.current(range[0], range[1], last)
       }
+      marked.current = false
       start = range = null
     }
     el.addEventListener('touchstart', down, { passive: true })
@@ -508,7 +643,11 @@ function Book({ page }: { page: number }) {
           ref={roll}
           dir="rtl"
           tabIndex={-1}
-          onScroll={onScroll}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
+          onDragStart={(e) => e.preventDefault()}
           onContextMenu={(e) => e.preventDefault()}
           onClick={(e) => {
             if (performance.now() < swallow.current) return
@@ -525,17 +664,15 @@ function Book({ page }: { page: number }) {
             }
           }}
         >
-          <div className="roll" style={{ width: `${spreads * 100}%` }}>
-            {!layout.data && <div className="spread" style={{ width: `${100 / spreads}%`, right: `${(at * 100) / spreads}%` }}><section className="leaf"><Waiting /></section></div>}
-            {layout.data &&
+          {!layout.data && <div className="spread"><section className="leaf"><Waiting /></section></div>}
+          {layout.data &&
               shown.map((i) => (
-                <div key={i} className={two ? 'spread two' : 'spread'} style={{ width: `${100 / spreads}%`, right: `${(i * 100) / spreads}%` }} inert={i !== at}>
+                <div key={i} data-spread={i} className={two ? 'spread two' : 'spread'} inert={i !== at}>
                   {Array.from({ length: per }, (_, k) => i * per + k + 1).filter(isPage).map((p) => (
                     <Leaf key={p} page={p} lines={layout.data[p - 1]} text={text} ink={ink} tajweed={s.tajweed} from={from} to={to} playing={playing ?? 0} />
                   ))}
                 </div>
               ))}
-          </div>
         </div>
       )}
       <AnimatePresence initial={false}>

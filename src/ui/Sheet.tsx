@@ -163,8 +163,13 @@ function Panel({ title, onClose, children, tall = false }: Shown) {
       e.preventDefault()
       pulls.current.pull(at.clientY)
     }
-    const up = () => {
-      if (start?.mine) pulls.current.drop()
+    const up = (e: TouchEvent) => {
+      if (start?.mine) {
+        pulls.current.drop()
+        // A finger that only trembled meant to tap.
+        const at = e.changedTouches[0]
+        if (e.type === 'touchend' && Math.hypot(at.clientX - start.x, at.clientY - start.y) < 10) (e.target as Element).closest<HTMLElement>('button, a, [role=radio], [role=switch]')?.click()
+      }
       start = null
     }
     el.addEventListener('touchstart', down, { passive: true })

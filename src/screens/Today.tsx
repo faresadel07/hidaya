@@ -220,7 +220,9 @@ export default function Today() {
   const daily = `q:${pick[0]}:${pick[1]}-${pick[2]}`
   const verse = useData(daily, () => resolve(daily)).data
   const { surah } = placeOf(firstOnPage(page.page))
-  const face = scrub ? clock(scrub, s.place.tz) : clock(next.at, s.place.tz)
+  // The large hour is the hour it is now; the next prayer stands under it.
+  const face = clock(scrub ?? now, s.place.tz)
+  const until = next.at.getTime() - now.getTime()
   const lit = !!state?.me.sentToday
 
   return (
@@ -238,12 +240,12 @@ export default function Today() {
           <p className="sub">
             {t('{0}، {1}', weekday(now, s.place.tz), hijriText(hijri(now, s.place.tz, s.hijriShift)))}
           </p>
-          <h1 className="next">{scrub ? t('السماء عند') : t('صلاة {0}', t(PRAYER_NAMES[next.key]))}</h1>
           <p className="big num">
             {face.time}
             <small>{face.half}</small>
           </p>
-          <p className="sub num">{scrub ? cityName(s.place.name) : next.at.getTime() - now.getTime() < 60_000 ? t('حان وقتها') : t('بعد {0}', remaining(next.at.getTime() - now.getTime()))}</p>
+          <h1 className="next num">{scrub ? t('السماء عند هذه الساعة') : t('صلاة {0} {1}', t(PRAYER_NAMES[next.key]), clockText(next.at, s.place.tz))}</h1>
+          <p className="sub num">{scrub ? cityName(s.place.name) : until < 60_000 ? t('حان وقتها') : t('بعد {0}', remaining(until))}</p>
           {!s.skyTried && <p className="hint"><MoveHorizontal size={17} aria-hidden /> {t('حرّك إصبعك على السماء لترى يومك')}</p>}
           <SkyTouch now={now} place={s.place} onScrub={setScrub} onMoved={() => settings.get().skyTried || change({ skyTried: true })} />
         </div>
