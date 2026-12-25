@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["checks", "touch.mjs ar", "touch.mjs en", "turn.mjs 3", "glass.mjs", "pace.mjs", "axe2.mjs", "scan.mjs 844x390", "scan.mjs 390x844", "fonts.mjs"]
+        run: ["checks", "touch.mjs ar", "touch.mjs en", "turn.mjs 3", "glass.mjs", "versus.mjs", "axe2.mjs", "scan.mjs 844x390", "scan.mjs 390x844", "fonts.mjs", "first.mjs", "scan.mjs 320x640"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
