@@ -36,7 +36,7 @@ export default function Saved() {
           {items.map((i) => (
             <motion.li key={i.ref} layout="position" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94, pointerEvents: 'none' }} transition={{ type: 'spring', bounce: 0, duration: 0.38 }}>
               <RefCard value={i.ref} />
-              <button className="chip" onClick={() => remove(i.drop)} aria-label={t('إزالة من المحفوظات')}><Trash2 size={17} />{t('إزالة')}</button>
+              <button className="chip drop" onClick={() => remove(i.drop)} aria-label={t('إزالة من المحفوظات')}><Trash2 size={17} />{t('إزالة')}</button>
             </motion.li>
           ))}
         </AnimatePresence>
