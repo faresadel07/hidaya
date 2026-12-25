@@ -26,6 +26,10 @@ button.round.glass, a.round.glass { border-radius: 50%; corner-shape: round; }
 .btn:active { transform: scale(0.96); transition: transform 0.12s ease-out; }
 .btn.soft { background: var(--fill); color: var(--ink); }
 .btn.amber { background: var(--amber); color: #3a2400; }
+<<<<<<< HEAD
+=======
+.btn.google { background: #fff; color: #1f1f1f; box-shadow: inset 0 0 0 1px rgb(116 119 117 / 0.55); }
+>>>>>>> release
 .btn.small { min-height: 40px; padding: 0 16px; font-size: 0.92rem; }
 .btn.danger { background: rgb(255 110 95 / 0.2); color: #ffc2ba; }
 .btn.block { width: 100%; }

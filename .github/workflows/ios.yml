@@ -12,17 +12,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["livepage.mjs", "count.mjs chromium", "new.mjs webkit audio", "kept.mjs chromium", "kept.mjs webkit", "kept.mjs firefox"]
+        run: ["api", "checks", "friends.mjs chromium", "friends.mjs webkit", "friends.mjs firefox", "count.mjs chromium", "count.mjs webkit", "kept.mjs firefox", "new.mjs webkit audio"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - if: matrix.run == 'checks'
-        run: npx tsc -b && npx oxlint src shared api server tests && npx vitest run && npm audit --omit=dev
+        run: npx tsc -b && npx oxlint src shared api server tests && npm run test:app && npm audit --omit=dev
+      - if: matrix.run == 'api' || contains(matrix.run, 'friends')
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - if: matrix.run == 'api'
+        run: npm run test:api
+      - if: contains(matrix.run, 'friends')
+        run: |
+          (nohup npx -y firebase-tools@16 emulators:start --only firestore --project demo-hidaya > emu.log 2>&1 &)
+          for i in $(seq 90); do curl -s localhost:8085 > /dev/null && break; sleep 1; done; tail -3 emu.log
+          echo FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 >> $GITHUB_ENV
       - if: contains(matrix.run, 'webkit') || contains(matrix.run, 'firefox')
         run: npx playwright-core install --with-deps $(echo '${{ matrix.run }}' | cut -d' ' -f2)
-      - if: matrix.run != 'checks'
+      - if: matrix.run != 'checks' && matrix.run != 'api'
         run: npm run build && (nohup npx vite preview --port 5180 --strictPort > preview.log 2>&1 &) && sleep 4
       - if: matrix.run == 'upd.mjs'
         run: |
@@ -30,8 +40,8 @@ jobs:
           git fetch -q --depth 1 origin 57be8384 2>/dev/null || git fetch -q --unshallow; rm -rf src static; git checkout 57be838 -- src static index.html vite.config.ts && npx vite build --outDir d-old > /dev/null; rm -rf src static; git checkout HEAD -- src static index.html vite.config.ts
       - if: contains(matrix.run, 'firefox')
         run: sudo apt-get install -y -qq pulseaudio > /dev/null && pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=out
-      - if: matrix.run != 'checks'
-        run: BASE=https://hidaya-pearl.vercel.app SLOW=2 node ios/${{ matrix.run }}
+      - if: matrix.run != 'checks' && matrix.run != 'api'
+        run: node ios/${{ matrix.run }}
       - id: name
         if: always()
         run: echo "n=$(echo '${{ matrix.run }}' | tr ' ./,' '----')" >> $GITHUB_OUTPUT

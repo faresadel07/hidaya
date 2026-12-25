@@ -1,0 +1,90 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "users",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "invites",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "pairs",
+      "fieldPath": "tz",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "pairs",
+      "fieldPath": "at",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "pairs",
+      "fieldPath": "people",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "pairs",
+      "fieldPath": "days",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "pairs",
+      "fieldPath": "unread",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "pairs",
+      "fieldPath": "seen",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "pairs",
+      "fieldPath": "last",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "messages",
+      "fieldPath": "from",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "messages",
+      "fieldPath": "ref",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "messages",
+      "fieldPath": "day",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "messages",
+      "fieldPath": "reaction",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "push",
+      "fieldPath": "endpoint",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "push",
+      "fieldPath": "p256dh",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "push",
+      "fieldPath": "auth",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "pairs",
+      "fieldPath": "touched",
+      "indexes": []
+    }
+  ]
+}

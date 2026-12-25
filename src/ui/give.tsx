@@ -33,7 +33,7 @@ export async function give(ref: string, to: Friend[], from?: DOMRect): Promise<b
   sending.catch(() => {})
   if (from) await fly(from)
   try {
-    const ids = await sending
+    const sent = await sending
     const now = social.get().state?.friends.filter((f) => before.has(f.id)) ?? []
     const grown = now.find((f) => f.streak.mine && f.streak.theirs && f.streak.count > (before.get(f.id) ?? 0))
     const name = to.length === 1 ? to[0].name : t('{0} وآخرين', to[0].name)
@@ -45,7 +45,7 @@ export async function give(ref: string, to: Friend[], from?: DOMRect): Promise<b
       action: {
         label: t('تراجع'),
         run: () =>
-          void unsend(ids).then(
+          void unsend(sent).then(
             () => tell({ title: t('تم التراجع عن الإرسال') }),
             (e: unknown) => tell({ icon: <CircleAlert size={20} color="var(--bad)" />, title: explain(e) }),
           ),

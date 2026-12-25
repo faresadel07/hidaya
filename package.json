@@ -1,22 +1,29 @@
 {
   "name": "hidaya",
   "private": true,
+<<<<<<< HEAD
   "version": "2.7.3",
+=======
+  "version": "2.8.0",
+>>>>>>> release
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint src server api shared tests",
-    "test": "vitest run",
+    "test": "npm run test:app && npm run test:api",
     "check": "npm run lint && npm run test && npm run build",
     "content": "node scripts/content/build-content.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:app": "vitest run --exclude tests/api.test.ts",
+    "test:api": "npx -y firebase-tools@16 emulators:exec --only firestore --project demo-hidaya \"vitest run tests/api.test.ts\"",
+    "dev:friends": "npx -y firebase-tools@16 emulators:exec --only firestore --project demo-hidaya vite"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@fontsource/noto-naskh-arabic": "^5.3.1",
-    "@neondatabase/serverless": "^1.2.2",
     "adhan": "^4.4.6",
+    "firebase-admin": "^14.7.0",
     "lucide-react": "^1.21.0",
     "motion": "^15.0.3",
     "react": "^19.2.7",
@@ -26,7 +33,6 @@
     "web-push": "^4.0.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^24.13.2",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",

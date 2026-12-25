@@ -3,8 +3,13 @@ import { bookmarks, favourites, khatma, progress, reading, settings, tasbih, typ
 import { isRecord, type Saved } from './store'
 
 /**
+<<<<<<< HEAD
  * Everything this phone keeps, in one file. The code of the account with friends is left out on purpose:
  * whoever holds it opens the account, so it has its own place in the settings.
+=======
+ * Everything this phone keeps, in one file. The friends are not in it:
+ * they are kept with the Google account and come back by signing in.
+>>>>>>> release
  */
 const STORES = { settings, reading, bookmarks, favourites, khatma, progress, tasbih }
 type Name = keyof typeof STORES

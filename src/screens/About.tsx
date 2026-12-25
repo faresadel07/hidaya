@@ -45,7 +45,7 @@ export default function About() {
     <div className="page">
       <Bar back="/settings" />
       <h1 className="title">{t('هداية')}</h1>
-      <p className="lead">{t('بلا إعلانات ولا تتبع ولا اشتراك. قراءتك وأذكارك وموقعك تبقى على جهازك، والخادم لا يحفظ إلا ما تتبادله مع صحبتك.')}</p>
+      <p className="lead">{t('بلا إعلانات ولا تتبع ولا اشتراك. قراءتك وأذكارك وموقعك تبقى على جهازك، والخادم لا يحفظ إلا حسابك في الصحبة وما تتبادله فيها.')}</p>
       <h2 className="section">{t('المصادر')}</h2>
       <ul className="glass list">
         {SOURCES.map((s) => (

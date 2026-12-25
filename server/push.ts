@@ -1,5 +1,6 @@
+import type { Firestore } from 'firebase-admin/firestore'
 import { sendNotification } from 'web-push'
-import type { Db } from './db.js'
+import type { PushDoc } from './store.js'
 
 export interface PushConfig {
   publicKey: string
@@ -27,15 +28,13 @@ export function isPushEndpoint(raw: unknown): raw is string {
   }
 }
 
-export function createNotifier(db: Db, config: PushConfig | null): Notify {
+export function createNotifier(db: Firestore, config: PushConfig | null): Notify {
   if (!config) return async () => {}
   return async (userId, note) => {
-    const subs = await db.query<{ endpoint: string; p256dh: string; auth: string }>(
-      'select endpoint, p256dh, auth from push_subscriptions where user_id = $1',
-      [userId],
-    )
+    const subs = await db.collection('push').where('user', '==', userId).get()
     await Promise.all(
-      subs.map(async (s) => {
+      subs.docs.map(async (doc) => {
+        const s = doc.data() as PushDoc
         try {
           await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(note), {
             vapidDetails: { subject: config.subject, publicKey: config.publicKey, privateKey: config.privateKey },
@@ -45,7 +44,7 @@ export function createNotifier(db: Db, config: PushConfig | null): Notify {
         } catch (error) {
           const status = (error as { statusCode?: number }).statusCode
           // The browser dropped this subscription, so forget it.
-          if (status === 404 || status === 410) await db.query('delete from push_subscriptions where endpoint = $1', [s.endpoint])
+          if (status === 404 || status === 410) await doc.ref.delete()
           else console.error('push failed', status ?? (error as Error).message)
         }
       }),
