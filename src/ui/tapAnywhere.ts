@@ -18,7 +18,7 @@ const TWICE = 30
  * Times are those of the touches themselves: a busy phone delivers several at once, and each of them must count.
  */
 export function useTapAnywhere(tap: () => void) {
-  const fingers = useRef(new Map<number, { x: number; y: number; at: number }>())
+  const fingers = useRef(new Map<number, { x: number; y: number; at: number; seen: number }>())
   const scrolled = useRef(0)
   const counted = useRef(0)
   const rest = useRef({ until: 0, last: 0, on: false })
@@ -56,7 +56,7 @@ export function useTapAnywhere(tap: () => void) {
         if (e.button !== 0 || !e.currentTarget.contains(e.target as Element) || (e.target as Element).closest(OWN)) return
         // A touch that stops a moving text only stops it.
         if (e.timeStamp - scrolled.current < 90) return
-        fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp })
+        fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, seen: performance.now() })
       },
       onPointerMove: (e: PointerEvent<HTMLElement>) => {
         const f = fingers.current.get(e.pointerId)
@@ -65,7 +65,8 @@ export function useTapAnywhere(tap: () => void) {
       onPointerUp: (e: PointerEvent<HTMLElement>) => {
         const f = fingers.current.get(e.pointerId)
         fingers.current.delete(e.pointerId)
-        if (!f || e.timeStamp - f.at > LONG || Math.hypot(e.clientX - f.x, e.clientY - f.y) > FAR) return
+        // Held for long by both clocks: that of the touch, and that of a page that may have been busy.
+        if (!f || Math.min(e.timeStamp - f.at, performance.now() - f.seen) > LONG || Math.hypot(e.clientX - f.x, e.clientY - f.y) > FAR) return
         const box = e.currentTarget
         if (once(e.timeStamp)) ripple(box, e.clientX, e.clientY)
       },
