@@ -587,11 +587,7 @@ const words: Record<string, string> = {
   'تاريخ النسخة': 'Date of the copy',
   'موضع القراءة': 'Reading place',
   'المحفوظات': 'Saved items',
-<<<<<<< HEAD
-  'تُضاف المحفوظات إلى ما عندك، ويحل الباقي محل ما على هذا الهاتف. حساب الصحبة له رمز استعادة خاص به.': 'Saved items are added to yours, and the rest replaces what is on this phone. The friends account has its own recovery code.',
-=======
   'تُضاف المحفوظات إلى ما عندك، ويحل الباقي محل ما على هذا الهاتف. وصحبتك تعود حين تدخل بحساب Google.': 'Saved items are added to yours, and the rest replaces what is on this phone. Your friends come back when you sign in with Google.',
->>>>>>> release
   'استعد الآن': 'Restore now',
   'إلغاء': 'Cancel',
   'المرة {0} من {1}': 'Time {0} of {1}',
@@ -651,8 +647,6 @@ const words: Record<string, string> = {
   'استمع إلى {0}': 'Listen to {0}',
   'EveryAyah.com للآيات المنفردة، والمكتبة الصوتية mp3quran.net للسور الكاملة وتوقيت آياتها.': 'EveryAyah.com for separate ayat, and the mp3quran.net audio library for whole surahs and the times of their ayat.',
   'تكرار واحد': 'time|times',
-<<<<<<< HEAD
-=======
   'انتهى دخولك على هذا الجهاز، ادخل من جديد': 'You are signed out on this device, sign in again',
   'الخروج من الحساب': 'Sign out',
   'تبقى صحبتك وسلسلتكم محفوظة، وتعود إليك حين تدخل بحساب Google نفسه.': 'Your friends and streaks are kept, and return when you sign in with the same Google account.',
@@ -662,6 +656,5 @@ const words: Record<string, string> = {
   'افتح هداية في سفاري أو كروم لتتمكن من الدخول.': 'Open Hidaya in Safari or Chrome to be able to sign in.',
   'الدخول بحساب Google': 'Sign in with Google',
   'نستعمل اسمك وبريدك للدخول فقط. يرى أصحابك اسمك، ولا يرون بريدك.': 'We use your name and email only to sign you in. Friends see your name, never your email.',
->>>>>>> release
 }
 export default words

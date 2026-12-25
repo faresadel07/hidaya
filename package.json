@@ -1,11 +1,7 @@
 {
   "name": "hidaya",
   "private": true,
-<<<<<<< HEAD
-  "version": "2.7.3",
-=======
   "version": "2.8.0",
->>>>>>> release
   "type": "module",
   "scripts": {
     "dev": "vite",
