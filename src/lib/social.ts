@@ -50,6 +50,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 /** Drops replies that arrive after a newer one, so an old poll cannot undo a fresh send. */
 let latest = 0
+/** Changes on their way. Looking for news waits for them, because their reply is the news. */
+let writing = 0
 async function sync(run: () => Promise<State | { same: true }>): Promise<void> {
   const mine = ++latest
   const owner = account.get()
@@ -60,8 +62,20 @@ async function sync(run: () => Promise<State | { same: true }>): Promise<void> {
   else if (social.get().status !== 'ready') social.set((s) => ({ ...s, status: 'ready' }))
 }
 
+async function write(run: () => Promise<State>): Promise<void> {
+  writing++
+  const before = latest + 1
+  try {
+    await sync(run)
+  } finally {
+    writing--
+    // Two changes crossed, and the reply that was kept may not know of the other.
+    if (latest !== before && !writing) void refresh()
+  }
+}
+
 export async function refresh(): Promise<void> {
-  if (!account.get()) return
+  if (!account.get() || writing) return
   if (!social.get().state) social.set({ state: null, status: 'loading' })
   try {
     const stamp = social.get().state?.stamp
@@ -93,21 +107,23 @@ function leave() {
   latest++
   account.set(false)
   social.set({ state: null, status: 'idle' })
+  // Nobody is signed in here any more, so nobody's gifts may ring here.
+  void unsubscribe().catch(() => {})
 }
 export async function signOut() {
   await disablePush().catch(() => {})
   await request('POST', '/auth/out', {})
   leave()
 }
-export const updateMe = (patch: { name?: string; hue?: number; newInvite?: true }) => sync(() => request<State>('PATCH', '/me', patch))
+export const updateMe = (patch: { name?: string; hue?: number; newInvite?: true }) => write(() => request<State>('PATCH', '/me', patch))
 export async function deleteAccount() {
   await disablePush().catch(() => {})
   await request('DELETE', '/me')
   leave()
 }
 export const lookInvite = (code: string) => request<{ name: string; hue: number }>('GET', `/invite/${encodeURIComponent(code)}`)
-export const join = (code: string) => sync(() => request<State>('POST', '/join', { code }))
-export const removeFriend = (id: string) => sync(() => request<State>('DELETE', `/friends/${id}`))
+export const join = (code: string) => write(() => request<State>('POST', '/join', { code }))
+export const removeFriend = (id: string) => write(() => request<State>('DELETE', `/friends/${id}`))
 export const loadMessages = (friend: string, before?: string) =>
   request<{ messages: Message[] }>('GET', `/friends/${friend}/messages${before ? `?before=${encodeURIComponent(before)}` : ''}`).then((r) => r.messages)
 export async function markSeen(friend: string) {
@@ -123,7 +139,7 @@ export interface Sent {
 /** Sends to one or more friends and returns what was sent, for undo. */
 export async function send(ref: string, friends: Pick<Friend, 'id'>[]): Promise<Sent[]> {
   const to = friends.map((f) => ({ id: crypto.randomUUID(), friend: f.id }))
-  const post = () => sync(() => request<State>('POST', '/send', { ref, to }))
+  const post = () => write(() => request<State>('POST', '/send', { ref, to }))
   try {
     await post()
   } catch (e) {
@@ -134,7 +150,7 @@ export async function send(ref: string, friends: Pick<Friend, 'id'>[]): Promise<
   return to
 }
 export async function unsend(sent: Sent[]) {
-  for (const { id, friend } of sent) await sync(() => request<State>('DELETE', `/friends/${friend}/messages/${id}`))
+  for (const { id, friend } of sent) await write(() => request<State>('DELETE', `/friends/${friend}/messages/${id}`))
 }
 export const inviteLink = (code: string) => `${location.origin}/join/${code}`
 
@@ -162,11 +178,21 @@ export async function enablePush(): Promise<'on' | 'denied' | 'unsupported'> {
     sub = null
   }
   sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: wanted })
-  await request('POST', '/push', sub.toJSON())
+  try {
+    await request('POST', '/push', sub.toJSON())
+  } catch (e) {
+    // The server does not know this phone, so it must not look as if it did.
+    await unsubscribe().catch(() => {})
+    throw e
+  }
   return 'on'
 }
+const subscription = async () => (pushSupported() ? (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()) : null)
+async function unsubscribe() {
+  await (await subscription())?.unsubscribe()
+}
 export async function disablePush() {
-  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()
+  const sub = await subscription()
   if (!sub) return
   await request('DELETE', '/push', { endpoint: sub.endpoint }).catch(() => {})
   await sub.unsubscribe()

@@ -6,7 +6,7 @@ import { isReaction, parseRef, REACTIONS, type Reaction, type Ref } from '../sha
 import { addDays, dayIn, isTimeZone, pairStreak, soloStreak } from '../shared/streak.js'
 import type { Google } from './google.js'
 import { createNotifier, isPushEndpoint, type Notify, type PushConfig } from './push.js'
-import { addDay, inviteRef, lastDone, pairRef, pairsOf, touch, userRef, type MessageDoc, type PairDoc, type PushDoc, type UserDoc } from './store.js'
+import { addDay, goneRef, inviteRef, lastDone, pairRef, pairsOf, touch, userRef, type MessageDoc, type PairDoc, type PushDoc, type UserDoc } from './store.js'
 
 export interface Env {
   db: Firestore
@@ -335,14 +335,16 @@ export async function handle(req: Request, env: Env): Promise<Response> {
           await part(user.id, members[0] === user.id ? members[1] : members[0])
         }
         for (const d of (await db.collection('push').where('user', '==', user.id).get()).docs) await d.ref.delete()
-        await env.google.forget(user.id)
         await db.runTransaction(async (tx) => {
           const me = await fresh(tx, user.id)
           // Someone joined in the meantime. The account is still whole, so asking again finishes the job.
           if (!(await tx.get(pairsOf(db, user.id).limit(1))).empty) throw new Error('a friend joined during the deletion')
           tx.delete(inviteRef(db, me.invite))
           tx.delete(userRef(db, user.id))
+          tx.set(goneRef(db, user.id), touch())
         })
+        // If Google's side cannot be reached now, the evening run finishes it.
+        await forgetGone(db, env.google, user.id).catch((error: unknown) => console.error('account left for later:', (error as Error).message))
         set.push(cookie(SESSION, '', 0))
         return json({ ok: true })
       }
@@ -449,12 +451,14 @@ export async function handle(req: Request, env: Env): Promise<Response> {
             const p = pairs[i]
             const day = dayIn(p.tz, now)
             // Never at or before the gift that came first, so their order is always plain.
-            const at = Timestamp.fromMillis(Math.max(now.getTime(), (p.last?.at.toMillis() ?? 0) + 1))
+            // And never inside what the friend has already seen, if they looked while this was on its way.
+            const at = Timestamp.fromMillis(Math.max(now.getTime(), (p.last?.at.toMillis() ?? 0) + 1, (p.seen[t.friend]?.toMillis() ?? 0) + 1))
             const sent = { ...p.days, [user.id]: addDay(p.days[user.id], day, 1) }
             tx.create(message.ref, { from: user.id, ref: b.ref as string, day, reaction: null, at } satisfies MessageDoc)
             tx.update(refs[i], { days: sent, done: lastDone(sent, p.members), last: { ref: b.ref, from: user.id, at }, unread: { ...p.unread, [t.friend]: p.unread[t.friend] + 1 } })
             tx.update(userRef(db, t.friend), touch())
-            days = addDay(days, day, 1)
+            // The person's own lantern follows their own midnight.
+            days = addDay(days, dayIn(me.tz, at.toDate()), 1)
             done.push(t.friend)
           }
           if (done.length) tx.update(userRef(db, user.id), { days, ...spend(me, 'send', 60, now) })
@@ -487,7 +491,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
             last: left ? { ref: left.ref, from: left.from, at: left.at } : null,
             unread: { ...pair.unread, [other]: Math.max(0, pair.unread[other] - (waiting ? 1 : 0)) },
           })
-          tx.update(userRef(db, user.id), { days: addDay(me.days, m.day, -1) })
+          tx.update(userRef(db, user.id), { days: addDay(me.days, dayIn(me.tz, m.at.toDate()), -1) })
           tx.update(userRef(db, other), touch())
         })
         return json(await state(user.id))
@@ -545,6 +549,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
         const given = Buffer.from(sha256(req.headers.get('authorization') ?? ''))
         const expected = Buffer.from(sha256(`Bearer ${env.cronSecret ?? randomCode(32)}`))
         if (!timingSafeEqual(given, expected)) return fail(401, 'unauthorized')
+        for (const d of (await db.collection('gone').get()).docs) await forgetGone(db, env.google, d.id).catch((error: unknown) => console.error('account left for later:', (error as Error).message))
         return json({ reminded: await remindAtRisk(db, notify, now) })
       }
 
@@ -558,6 +563,12 @@ export async function handle(req: Request, env: Env): Promise<Response> {
     if (error instanceof ApiError) return json({ error: error.code }, error.status)
     return json({ error: 'unavailable' satisfies ErrorCode }, 500)
   }
+}
+
+/** Removes the name and email that Firebase keeps for a deleted account, unless the person has come back since. */
+async function forgetGone(db: Firestore, google: Google, id: string): Promise<void> {
+  if (!(await userRef(db, id).get()).exists) await google.forget(id)
+  await goneRef(db, id).delete()
 }
 
 /** One evening nudge for people whose streak would end tonight. */

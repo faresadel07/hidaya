@@ -25,16 +25,25 @@ function start(): Env {
   }
 }
 
+/** Out of its daily allowance the database asks to be tried again a minute later. The phone gives up at 15 seconds. */
+const PATIENCE = 12_000
+
 async function run(req: Request): Promise<Response> {
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
     ready ??= start()
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('the database did not answer in time')), PATIENCE)
+    })
+    return await Promise.race([handle(req, ready), late])
   } catch (error) {
     // Only the reason: a parse error could quote part of the key.
-    console.error('not configured:', error instanceof SyntaxError ? 'FIREBASE_SERVICE_ACCOUNT is not JSON' : (error as Error).message)
+    console.error('unavailable:', error instanceof SyntaxError ? 'FIREBASE_SERVICE_ACCOUNT is not JSON' : (error as Error).message)
     if (/[/=]auth[/%]/.test(req.url) && req.method === 'GET') return new Response(null, { status: 302, headers: { location: '/friends?signin=failed', 'cache-control': 'no-store' } })
     return Response.json({ error: 'unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
+  } finally {
+    clearTimeout(timer)
   }
-  return handle(req, ready)
 }
 
 export { run as DELETE, run as GET, run as PATCH, run as POST }

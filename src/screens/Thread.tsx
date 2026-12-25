@@ -121,7 +121,6 @@ export default function Thread() {
       </div>
       <div className="thread">
         {more && <button className="chip" style={{ alignSelf: 'center' }} onClick={() => void older()}>{t('أقدم')}</button>}
-        {failed && !list && <div className="empty"><p>{failed}</p><button className="btn small" onClick={() => void load()}>{t('إعادة المحاولة')}</button></div>}
         {list?.length === 0 && <p className="muted" style={{ textAlign: 'center', paddingBlock: 30 }}>{t('أرسل أول هدية من الأسفل، أو المس أي آية في المصحف.')}</p>}
         {list?.map((m) => (
           <article key={m.id} className={m.mine ? 'bubble mine' : 'bubble'} aria-label={m.mine ? t('منك') : t('هدية من {0}', friend.name)}>
@@ -139,6 +138,7 @@ export default function Thread() {
             </p>
           </article>
         ))}
+        {failed && <div className="empty" role="alert"><p>{failed}</p><button className="btn small" onClick={() => void load()}>{t('إعادة المحاولة')}</button></div>}
         <div ref={end} style={{ scrollMarginBottom: 110 }} />
       </div>
       <div style={{ position: 'sticky', bottom: 0, paddingBottom: 'max(var(--bottom), 14px)', zIndex: 4 }}>

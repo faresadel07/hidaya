@@ -47,10 +47,12 @@ const friends = async () => {
 const get = async (token: string) => (await call('GET', '/state', token)).data as State
 const thread = async (token: string, friend: string, before = '') => ((await call('GET', `/friends/${friend}/messages${before && `?before=${before}`}`, token)).data as { messages: Message[] }).messages
 const everything = async () => {
-  const all = await Promise.all(['users', 'invites', 'pairs', 'push'].map((c) => db.collection(c).get()))
+  const all = await Promise.all(['users', 'invites', 'pairs', 'push', 'gone'].map((c) => db.collection(c).get()))
   return [...all.flatMap((q) => q.docs), ...(await db.collectionGroup('messages').get()).docs]
 }
 let day = 0
+// Changes that wait for one another take their time on the emulator.
+vi.setConfig({ testTimeout: 30_000 })
 
 beforeEach(async () => {
   await fetch(`http://${HOST}/emulator/v1/projects/demo-hidaya/databases/(default)/documents`, { method: 'DELETE' })
@@ -355,9 +357,19 @@ test('deleting an account leaves nothing behind, also after stopping half way', 
   await call('POST', '/push', a.token, { endpoint: 'https://web.push.apple.com/a', keys: { p256dh: 'x'.repeat(20), auth: 'y'.repeat(20) } })
   const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
   const stuck = { google: { ...pretend(() => ''), forget: () => Promise.reject(new Error('offline')) } }
-  expect((await raw('DELETE', '/me', { cookie: a.token }, undefined, stuck)).status).toBe(500)
+  expect((await raw('DELETE', '/me', { cookie: a.token }, undefined, stuck)).status).toBe(200)
   quiet.mockRestore()
-  expect((await call('DELETE', '/me', a.token)).status).toBe(200)
+  expect((await call('GET', '/state', a.token)).status).toBe(401)
+  // Google could not be reached, so the evening run removes the sign-in record.
+  expect((await db.collection('gone').get()).docs.map((d) => d.id)).toEqual([A])
+  const forgotten: string[] = []
+  const works = { google: { ...pretend(() => ''), forget: async (id: string) => void forgotten.push(id) } }
+  await raw('GET', '/cron', { authorization: 'Bearer secret' }, undefined, works)
+  expect(forgotten).toEqual([A])
+  // Someone who came back before that run keeps their record.
+  await db.collection('gone').doc(B).set({})
+  await raw('GET', '/cron', { authorization: 'Bearer secret' }, undefined, works)
+  expect(forgotten).toEqual([A])
   expect((await everything()).map((d) => d.ref.path).sort()).toEqual([`invites/${b.state.me.invite}`, `users/${B}`])
   expect((await get(b.token)).friends).toEqual([])
   expect((await send(b.token, A)).status).toBe(403)
@@ -396,4 +408,33 @@ test('limits, and a cookie that is renewed while it is used', async () => {
   now = new Date(now.getTime() + 31 * 86_400_000)
   expect(jar(await raw('GET', '/state', { cookie: a.token }))).toBe(a.token)
   expect((await raw('GET', '/state', { cookie: a.token })).headers.getSetCookie()).toEqual([])
+})
+
+test('a friend in another country: each lantern follows its own midnight', async () => {
+  const a = await register('فارس')
+  const { token } = await signIn('في دبلن', '?tz=Europe/Dublin')
+  await call('POST', '/join', token, { code: a.state.me.invite })
+  now = new Date(`${now.toISOString().slice(0, 10)}T22:30:00Z`) // still today in Dublin, already tomorrow in Amman
+  const id = randomUUID()
+  const sent = (await send(token, a.state.me.id, 'h:3053', id)).data as State
+  expect(sent.me).toMatchObject({ sentToday: true, streak: 1 })
+  expect(sent.friends[0].streak.mine).toBe(true)
+  const back = (await call('DELETE', `/friends/${a.state.me.id}/messages/${id}`, token)).data as State
+  expect(back.me).toMatchObject({ sentToday: false, streak: 0 })
+})
+
+test('a gift that crosses with "seen" is still new, and a failed ring does not fail the gift', async () => {
+  const { a, b, A, B } = await friends()
+  await send(a.token, B, 'h:3053')
+  const start = now
+  now = new Date(start.getTime() + 500)
+  await call('POST', `/friends/${A}/seen`, b.token, {})
+  now = start
+  await send(a.token, B, 'h:3053')
+  const list = await thread(b.token, A)
+  expect(list.map((m) => m.read)).toEqual([true, false])
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const broken = { collection: () => { throw new Error('down') } } as unknown as Firestore
+  await expect(createNotifier(broken, { publicKey: '', privateKey: '', subject: '' })(B, { title: '', body: '', url: '/', tag: '' })).resolves.toBeUndefined()
+  quiet.mockRestore()
 })

@@ -8,6 +8,7 @@ import { FieldValue, type Firestore, type Timestamp } from 'firebase-admin/fires
  *   pairs/{a}_{b}                     one friendship: its days, what is unread, and its last gift
  *   pairs/{a}_{b}/messages/{id}       the gifts; the sender's phone picks the id, so a retry cannot send twice
  *   push/{hash of the address}        the devices that asked for notifications
+ *   gone/{uid}                        a deleted account whose sign-in record is still to be removed
  *
  * Every change a person should see also writes their own user document. Its update time is therefore
  * all a waiting screen has to compare, and checking for news costs a single read.
@@ -57,6 +58,7 @@ export interface PushDoc {
 
 export const userRef = (db: Firestore, id: string) => db.collection('users').doc(id)
 export const inviteRef = (db: Firestore, code: string) => db.collection('invites').doc(code)
+export const goneRef = (db: Firestore, id: string) => db.collection('gone').doc(id)
 export const pairRef = (db: Firestore, x: string, y: string) => db.collection('pairs').doc(x < y ? `${x}_${y}` : `${y}_${x}`)
 export const pairsOf = (db: Firestore, id: string) => db.collection('pairs').where('members', 'array-contains', id)
 export const touch = () => ({ touched: FieldValue.serverTimestamp() })

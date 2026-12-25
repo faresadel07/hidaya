@@ -30,7 +30,7 @@ export function isPushEndpoint(raw: unknown): raw is string {
 
 export function createNotifier(db: Firestore, config: PushConfig | null): Notify {
   if (!config) return async () => {}
-  return async (userId, note) => {
+  const ring: Notify = async (userId, note) => {
     const subs = await db.collection('push').where('user', '==', userId).get()
     await Promise.all(
       subs.docs.map(async (doc) => {
@@ -50,4 +50,6 @@ export function createNotifier(db: Firestore, config: PushConfig | null): Notify
       }),
     )
   }
+  // The gift is already kept by now. A phone that could not be told must not turn it into an error.
+  return (userId, note) => ring(userId, note).catch((error: unknown) => console.error('push failed', (error as Error).message))
 }
