@@ -283,8 +283,8 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
     // The shortest refresh this screen gives: 120 or 60 a second, or 30 while it saves power.
     if (gap > 4) beat = Math.min(Math.max(16.7, gap), beat * 1.002)
     const calm = still()
-    if (gap < 400 && !dirty && !calm) {
-      slow = Math.max(0, slow + (gap > beat * 1.6 ? 1 : -0.34))
+    if (gap < 1500 && !dirty && !calm) {
+      slow = Math.max(0, slow + (gap > beat * 5 ? 4 : gap > beat * 1.6 ? 1 : -0.34))
       if (slow > 12) {
         slow = 0
         giveWay()
