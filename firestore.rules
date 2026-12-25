@@ -1,0 +1,9 @@
+rules_version = '2';
+// Phones never talk to the database. The function in api/ does, with its own key, and these rules do not bind it.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { t } from '../lib/i18n'
 import { BookOpen, Quote, Sparkles, Sunrise, UserMinus } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import type { Message } from '../../shared/api'
+import { PAGE, type Message } from '../../shared/api'
 import { HADITH_IDS } from '../../shared/ids'
 import { REACTIONS, type Reaction } from '../../shared/ref'
 import { dayIn } from '../../shared/streak'
@@ -41,14 +41,14 @@ export default function Thread() {
   const [asking, setAsking] = useState(false)
   const end = useRef<HTMLDivElement>(null)
 
-  // Any change in the friend's summary means there is something new to fetch.
-  const stamp = friend ? `${friend.last?.at}|${friend.unread}|${friend.last?.ref}` : ''
+  // A new version means there is something new to fetch.
+  const stamp = friend?.version ?? ''
   const known = !!friend
   const load = useCallback(async () => {
     try {
       const fresh = await loadMessages(id)
       setFailed('')
-      setMore((m) => m || fresh.length === 40)
+      setMore((m) => m || fresh.length === PAGE)
       // The newest page replaces what it covers, so a message that was taken back disappears.
       setList((old) => merge((old ?? []).filter((m) => fresh.length > 0 && m.at < fresh[0].at), fresh))
       if (fresh.some((m) => !m.mine && !m.read)) await markSeen(id)
@@ -80,7 +80,7 @@ export default function Thread() {
     if (!list?.length) return
     try {
       const page = await loadMessages(id, list[0].at)
-      setMore(page.length === 40)
+      setMore(page.length === PAGE)
       setList((l) => merge(page, l ?? []))
     } catch (e) {
       tell({ title: explain(e) })
@@ -91,7 +91,7 @@ export default function Thread() {
     setList((l) => l?.map((x) => (x.id === m.id ? { ...x, reaction: next } : x)) ?? null)
     buzz()
     try {
-      await react(m.id, next)
+      await react(id, m.id, next)
     } catch (e) {
       setList((l) => l?.map((x) => (x.id === m.id ? { ...x, reaction: m.reaction } : x)) ?? null)
       tell({ title: explain(e) })

@@ -1,12 +1,11 @@
 import { cityName, t } from '../lib/i18n'
-import { Check, KeyRound, LogOut } from 'lucide-react'
+import { Check, LogOut } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { num } from '../lib/format'
 import { hijri, hijriText } from '../lib/hijri'
 import { tell } from '../lib/island'
 import { defaultMethod, METHODS } from '../lib/prayer'
-import { copy } from '../lib/share'
 import { account, deleteAccount, disablePush, enablePush, explain, pushOn, pushSupported, signOut, social, updateMe } from '../lib/social'
 import { change, settings } from '../lib/state'
 import { useStore } from '../lib/store'
@@ -24,17 +23,16 @@ import { useMood } from '../ui/mood'
 const HUES = [8, 32, 48, 140, 172, 205, 235, 275, 325]
 
 function Account() {
-  const token = useStore(account)
+  const signed = useStore(account)
   const { state } = useStore(social)
-  const [view, setView] = useState<'none' | 'edit' | 'code' | 'delete'>('none')
+  const [view, setView] = useState<'none' | 'edit' | 'out' | 'delete'>('none')
   const [name, setName] = useState('')
   const [push, setPush] = useState(false)
   useEffect(() => void pushOn().then(setPush), [])
-  if (!token || !state) return null
+  if (!signed || !state) return null
   const { me } = state
   const oops = (e: unknown) => tell({ title: explain(e) })
   const close = () => setView('none')
-  const code = token.match(/.{4}/g)?.join(' ') ?? token
   return (
     <>
       <h2 className="section">{t('حسابك في الصحبة')}</h2>
@@ -56,7 +54,7 @@ function Account() {
             }
           />
         )}
-        <button className="row" onClick={() => setView('code')}><KeyRound size={20} aria-hidden /><span className="grow"><b>{t('رمز الاستعادة')}</b><span>{t('لفتح حسابك من جهاز آخر')}</span></span><Chevron /></button>
+        <button className="row" onClick={() => setView('out')}><LogOut size={20} aria-hidden /><span className="grow"><b>{t('الخروج من الحساب')}</b></span><Chevron /></button>
       </div>
       <Sheet open={view === 'edit'} onClose={close} title={t('حسابك')}>
         <form className="stack" onSubmit={(e) => { e.preventDefault(); void updateMe({ name }).then(close, oops) }}>
@@ -69,15 +67,14 @@ function Account() {
         <button className="btn soft block" onClick={() => void updateMe({ newInvite: true }).then(() => { close(); tell({ icon: <Check size={22} color="var(--good)" />, title: t('رابط دعوة جديد'), detail: t('الرابط القديم لم يعد يعمل') }) }, oops)}>{t('تغيير رابط الدعوة')}</button>
         <button className="btn danger block" onClick={() => setView('delete')}>{t('حذف الحساب')}</button>
       </Sheet>
-      <Sheet open={view === 'code'} onClose={close} title={t('رمز الاستعادة')}>
-        <p>{t('احفظه في مكان آمن ولا تعطه لأحد. من يملكه يفتح حسابك.')}</p>
-        <p dir="ltr" className="glass card num" style={{ textAlign: 'center', fontSize: '1.15rem', fontWeight: 600, letterSpacing: '.06em', userSelect: 'all', lineHeight: 1.9 }}>{code}</p>
-        <button className="btn block" onClick={() => void copy(token).then((ok) => tell({ title: ok ? t('نُسخ الرمز') : t('حدّد الرمز وانسخه') }))}>{t('نسخ')}</button>
-        <button className="btn soft block" onClick={() => { void disablePush().finally(() => { signOut(); close() }) }}><LogOut size={18} />{t(' الخروج من هذا الجهاز')}</button>
+      <Sheet open={view === 'out'} onClose={close} title={t('الخروج من الحساب')}>
+        <p>{t('تبقى صحبتك وسلسلتكم محفوظة، وتعود إليك حين تدخل بحساب Google نفسه.')}</p>
+        <button className="btn block" onClick={() => void signOut().then(close, oops)}>{t('الخروج من هذا الجهاز')}</button>
+        <button className="btn soft block" onClick={close}>{t('إبقاء')}</button>
       </Sheet>
       <Sheet open={view === 'delete'} onClose={close} title={t('حذف الحساب')}>
         <p>{t('يُحذف اسمك وصحبتك وكل ما أرسلته نهائيا من الخادم. محفوظاتك وقراءتك تبقى على جهازك.')}</p>
-        <button className="btn danger block" onClick={() => void disablePush().catch(() => {}).then(deleteAccount).then(close, oops)}>{t('احذف حسابي')}</button>
+        <button className="btn danger block" onClick={() => void deleteAccount().then(close, oops)}>{t('احذف حسابي')}</button>
         <button className="btn soft block" onClick={close}>{t('إبقاء')}</button>
       </Sheet>
     </>

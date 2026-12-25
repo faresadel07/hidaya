@@ -36,20 +36,25 @@ Friends exchange references, not text, so a message can never carry an altered a
 
 ```bash
 npm install
-npm run dev      # the API runs too, on an embedded database
+npm run dev            # everything but the friends
+npm run dev:friends    # the friends too, on the Firestore emulator (needs Java 25)
 npm run check    # types, lint and tests
 npm run build
 ```
 
 ## Deploy
 
-The site is a static build plus one function in `api/`. It needs a Postgres database and these variables:
+The site is a static build plus one function in `api/`. The friends need a Firebase project with Firestore and Google sign-in, and these variables:
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | Postgres connection string (Neon) |
+| `FIREBASE_SERVICE_ACCOUNT` | The service account key, as JSON |
+| `FIREBASE_API_KEY` | The web API key of the project |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The web client that Firebase made for Google sign-in |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web push, from `npx web-push generate-vapid-keys` |
 | `CRON_SECRET` | Protects the evening reminder |
+
+`firebase deploy` puts the rules and indexes in place. The rules refuse everyone: only the function reads and writes, and the page never loads Firebase. `server/store.ts` describes what is kept.
 
 ## Sources
 

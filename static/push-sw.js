@@ -7,14 +7,18 @@ self.addEventListener('push', (event) => {
     note = {}
   }
   event.waitUntil(
-    self.registration.showNotification(note.title || 'هداية', {
-      body: note.body || '',
-      tag: note.tag,
-      icon: '/icon-192.png',
-      lang: 'ar',
-      dir: 'rtl',
-      data: { url: typeof note.url === 'string' && note.url.startsWith('/') ? note.url : '/' },
-    }),
+    Promise.all([
+      self.registration.showNotification(note.title || 'هداية', {
+        body: note.body || '',
+        tag: note.tag,
+        icon: '/icon-192.png',
+        lang: 'ar',
+        dir: 'rtl',
+        data: { url: typeof note.url === 'string' && note.url.startsWith('/') ? note.url : '/' },
+      }),
+      // An open window shows the gift now instead of at its next look.
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => windows.forEach((w) => w.postMessage({ type: 'news' }))),
+    ]),
   )
 })
 self.addEventListener('notificationclick', (event) => {

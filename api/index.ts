@@ -1,36 +1,40 @@
-import { neon } from '@neondatabase/serverless'
-import { migrate, type Db, type Row } from '../server/db.js'
-import { handle } from '../server/handler.js'
+import { cert, getApps, initializeApp, type App, type ServiceAccount } from 'firebase-admin/app'
+import { initializeFirestore } from 'firebase-admin/firestore'
+import { createHash } from 'node:crypto'
+import { createGoogle } from '../server/google.js'
+import { handle, type Env } from '../server/handler.js'
 
-let ready: Promise<Db> | undefined
+const ORIGIN = 'https://hidaya-pearl.vercel.app'
 
-function connect(): Promise<Db> {
-  ready ??= (async () => {
-    const url = process.env.DATABASE_URL
-    if (!url) throw new Error('DATABASE_URL is not set')
-    const sql = neon(url)
-    const db: Db = { query: async <T extends Row>(text: string, params: unknown[] = []) => (await sql.query(text, params)) as T[] }
-    await migrate(db)
-    return db
-  })().catch((error: unknown) => {
-    ready = undefined
-    throw error
-  })
-  return ready
+let ready: Env | undefined
+
+function start(): Env {
+  const { FIREBASE_SERVICE_ACCOUNT, FIREBASE_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, CRON_SECRET } = process.env
+  if (!FIREBASE_SERVICE_ACCOUNT || !FIREBASE_API_KEY || !GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) throw new Error('The Firebase settings are missing')
+  const key = JSON.parse(FIREBASE_SERVICE_ACCOUNT) as ServiceAccount & { private_key: string }
+  const app: App = getApps()[0] ?? initializeApp({ credential: cert(key) })
+  return {
+    // Plain requests instead of a long-lived channel: quicker to start in a function.
+    db: initializeFirestore(app, { preferRest: true }),
+    google: createGoogle({ clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET, apiKey: FIREBASE_API_KEY }, async () => (await import('firebase-admin/auth')).getAuth(app)),
+    origin: ORIGIN,
+    // Signs the cookies. A new service account key therefore signs everyone out.
+    secret: createHash('sha256').update(`hidaya sessions ${key.private_key}`).digest('hex'),
+    push: VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT ? { publicKey: VAPID_PUBLIC_KEY, privateKey: VAPID_PRIVATE_KEY, subject: VAPID_SUBJECT } : null,
+    cronSecret: CRON_SECRET,
+  }
 }
 
 async function run(req: Request): Promise<Response> {
   try {
-    const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, CRON_SECRET } = process.env
-    const push =
-      VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT
-        ? { publicKey: VAPID_PUBLIC_KEY, privateKey: VAPID_PRIVATE_KEY, subject: VAPID_SUBJECT }
-        : null
-    return await handle(req, { db: await connect(), push, cronSecret: CRON_SECRET })
+    ready ??= start()
   } catch (error) {
-    console.error(error)
-    return Response.json({ error: 'unavailable' }, { status: 503 })
+    // Only the reason: a parse error could quote part of the key.
+    console.error('not configured:', error instanceof SyntaxError ? 'FIREBASE_SERVICE_ACCOUNT is not JSON' : (error as Error).message)
+    if (/[/=]auth[/%]/.test(req.url) && req.method === 'GET') return new Response(null, { status: 302, headers: { location: '/friends?signin=failed', 'cache-control': 'no-store' } })
+    return Response.json({ error: 'unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
+  return handle(req, ready)
 }
 
 export { run as DELETE, run as GET, run as PATCH, run as POST }
