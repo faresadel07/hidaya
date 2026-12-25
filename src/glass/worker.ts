@@ -34,7 +34,7 @@ void main(){
   float rim = half_.y * .42;
   float t = clamp(-far / rim, 0., 1.);
   float bend = 1. - sqrt(1. - (1. - t) * (1. - t));
-  vec2 from = mid + d / (1. + .07 * lift) - n * bend * half_.y * .46 * lift;
+  vec2 from = mid + d / (1. + .07 * lift) - n * bend * half_.y * .36 * lift;
   vec2 split = n * bend * 1.5 * lift;
   vec3 c = vec3(ink_at(from + split), ink_at(from), ink_at(from - split));
   float most = max(c.r, max(c.g, c.b));
@@ -178,7 +178,8 @@ class Bar {
   }
   private tick = () => {
     const now = performance.now()
-    const dt = Math.min(0.05, (now - this.last) / 1000)
+    // The springs are exact for any step, so a slow device arrives on time as well.
+    const dt = Math.min(0.25, (now - this.last) / 1000)
     this.last = now
     const { x, w, h, y, lift, shown, gap, place } = this
     if (this.held) {
