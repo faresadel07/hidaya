@@ -6,7 +6,7 @@ const OWN = 'button:not([data-tap]), a, input'
 const FAR = 12
 const LONG = 700
 /** Two touches closer than this are one touch of a wide thumb or a palm. */
-const TWICE = 45
+const TWICE = 30
 
 /**
  * Makes a whole screen one button, for people who count without looking.
@@ -14,24 +14,25 @@ const TWICE = 45
  * Every finger is followed by itself, so two thumbs may take turns faster than the browser reports clicks. After a dhikr is
  * finished the screen rests: a run of quick taps that goes on past the end is not counted on the next dhikr, which has not
  * been read yet. The first tap after a short pause counts again.
+ *
+ * Times are those of the touches themselves: a busy phone delivers several at once, and each of them must count.
  */
 export function useTapAnywhere(tap: () => void) {
-  const fingers = useRef(new Map<number, { x: number; y: number; at: number }>())
+  const fingers = useRef(new Map<number, { x: number; y: number; at: number; seen: number }>())
   const scrolled = useRef(0)
   const counted = useRef(0)
   const rest = useRef({ until: 0, last: 0, on: false })
 
-  const resting = () => {
-    const [now, r] = [performance.now(), rest.current]
+  const resting = (now = performance.now()) => {
+    const r = rest.current
     if (!r.on) return false
     const run = now < r.until || now - r.last < 320
     r.last = now
     if (!run) r.on = false
     return run
   }
-  const once = () => {
-    const now = performance.now()
-    if (now - counted.current < TWICE || resting()) return false
+  const once = (now: number) => {
+    if (Math.abs(now - counted.current) < TWICE || resting(now)) return false
     counted.current = now
     tap()
     return true
@@ -41,12 +42,12 @@ export function useTapAnywhere(tap: () => void) {
     /** Called when a dhikr is finished. */
     pause: () => {
       const now = performance.now()
-      rest.current = { until: now + 700, last: now, on: true }
+      rest.current = { until: now + 800, last: now, on: true }
     },
     resting,
     /** For the visible button: the keyboard and screen readers click it without a finger. */
     click: () => {
-      if (performance.now() - counted.current > 400) once()
+      if (performance.now() - counted.current > 400) once(performance.now())
     },
     area: {
       onScrollCapture: () => void (scrolled.current = performance.now()),
@@ -54,8 +55,8 @@ export function useTapAnywhere(tap: () => void) {
         // Sheets are drawn elsewhere on the page, yet their events pass through here.
         if (e.button !== 0 || !e.currentTarget.contains(e.target as Element) || (e.target as Element).closest(OWN)) return
         // A touch that stops a moving text only stops it.
-        if (performance.now() - scrolled.current < 90) return
-        fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, at: performance.now() })
+        if (e.timeStamp - scrolled.current < 90) return
+        fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, seen: performance.now() })
       },
       onPointerMove: (e: PointerEvent<HTMLElement>) => {
         const f = fingers.current.get(e.pointerId)
@@ -64,9 +65,10 @@ export function useTapAnywhere(tap: () => void) {
       onPointerUp: (e: PointerEvent<HTMLElement>) => {
         const f = fingers.current.get(e.pointerId)
         fingers.current.delete(e.pointerId)
-        if (!f || performance.now() - f.at > LONG || Math.hypot(e.clientX - f.x, e.clientY - f.y) > FAR) return
+        // Held for long by both clocks: that of the touch, and that of a page that may have been busy.
+        if (!f || Math.min(e.timeStamp - f.at, performance.now() - f.seen) > LONG || Math.hypot(e.clientX - f.x, e.clientY - f.y) > FAR) return
         const box = e.currentTarget
-        if (once()) ripple(box, e.clientX, e.clientY)
+        if (once(e.timeStamp)) ripple(box, e.clientX, e.clientY)
       },
       onPointerCancel: (e: PointerEvent<HTMLElement>) => void fingers.current.delete(e.pointerId),
       onPointerLeave: (e: PointerEvent<HTMLElement>) => void fingers.current.delete(e.pointerId),

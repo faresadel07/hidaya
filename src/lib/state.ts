@@ -2,7 +2,7 @@ import { isTimeZone } from '../../shared/streak'
 import { CITIES } from '../data/cities'
 import { distanceKm, isMethod, KEYS, MAX_TUNE, type Place, type PrayerOptions, type Tune } from './prayer'
 import { isPage } from './quran'
-import { createSaved, isRecord } from './store'
+import { createSaved, isRecord, type Store } from './store'
 
 export type Paper = 'auto' | 'light' | 'sepia' | 'dark'
 /** auto follows the sun; light, night and comfort hold one look all day. */
@@ -177,6 +177,14 @@ export const toggleBookmark = (id: number) =>
 /** Saved dhikr and hadith, as shared references. */
 export const favourites = createSaved<string[]>('favourites', [], (v): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string'), keep((x) => typeof x === 'string'))
 export const toggleFavourite = (ref: string) => favourites.set((l) => (l.includes(ref) ? l.filter((r) => r !== ref) : [ref, ...l]))
+/** Takes one thing out of a saved list. What comes back puts it where it was. */
+export function takeOut<T>(list: Store<T[]>, is: (x: T) => boolean) {
+  const at = list.get().findIndex(is)
+  const item = list.get()[at]
+  if (at < 0) return () => {}
+  list.set((l) => l.filter((x) => !is(x)))
+  return () => list.set((l) => (l.some(is) ? l : [...l.slice(0, at), item, ...l.slice(at)]))
+}
 
 export interface Khatma {
   days: number

@@ -24,7 +24,7 @@
 :root[data-paper='sepia'] :is(.tabs, .tools-bar) { --tabs: rgb(255 250 238 / 0.78); }
 :root[data-paper='dark'] :is(.tabs, .tools-bar) { --tabs: rgb(255 255 255 / 0.1); --through: blur(14px) saturate(160%); }
 :root:is([data-paper='light'], [data-paper='sepia']) :is(.tabs, .tools-bar),
-:root[data-mode='light'] :is(.glass, .liquid, .sheet):not(.island) { --ink: #101a33; --tint: #1257c9; --ink-2: rgb(16 26 51 / 0.74); --ink-3: rgb(16 26 51 / 0.62); --hair: rgb(16 26 51 / 0.12); --fill: rgb(16 40 100 / 0.07); --fill-2: rgb(16 40 100 / 0.13); --lit: rgb(22 74 170 / 0.12); --thumb: #fff; --switch: rgb(16 26 51 / 0.2); --solid: #173a7c; --on-solid: #fff; --edge-light: #fff; --edge-line: rgb(16 26 51 / 0.07); --gap-ring: #fff; --amber: #a65f00; --good: #0f7a48; --bad: #b3261e; --gold: #b98a35; color: var(--ink); color-scheme: light; }
+:root[data-mode='light'] :is(.glass, .liquid, .sheet, .drop):not(.island) { --ink: #101a33; --tint: #1257c9; --ink-2: rgb(16 26 51 / 0.74); --ink-3: rgb(16 26 51 / 0.62); --hair: rgb(16 26 51 / 0.12); --fill: rgb(16 40 100 / 0.07); --fill-2: rgb(16 40 100 / 0.13); --lit: rgb(22 74 170 / 0.12); --thumb: #fff; --switch: rgb(16 26 51 / 0.2); --solid: #173a7c; --on-solid: #fff; --edge-light: #fff; --edge-line: rgb(16 26 51 / 0.07); --gap-ring: #fff; --amber: #a65f00; --good: #0f7a48; --bad: #b3261e; --gold: #b98a35; color: var(--ink); color-scheme: light; }
 :root[data-mode='light'] :is(.glass, .liquid, .sheet) :focus-visible { outline-color: #173a7c; }
 :root:is([data-mode='light'], [data-paper='light'], [data-paper='sepia']) .tabs.tabs.tabs { --lit: rgb(16 26 51 / 0.085); --tabs: rgb(255 255 255 / 0.64); }
 /* Black paper keeps its bars dark and their words light, in the light look too. */

@@ -65,7 +65,7 @@ let pending = 0
 let last = 0
 /** Raised with every new file, so that late answers for an older one are dropped. */
 let ticket = 0
-/** The file whose name has been told to the phone since it began to sound. */
+/** The file whose name has been told to the phone. */
 let named = 0
 /** Reciters whose whole surahs could not be reached in this visit. */
 const unreachable = new Set<string>()
@@ -81,7 +81,7 @@ function element(): HTMLAudioElement {
   el.addEventListener('playing', () => {
     el.playbackRate = settings.get().rate
     patch({ playing: true, loading: false, error: false })
-    // iPhone shows the name and listens to the controls surely only when they are set once the sound has begun.
+    // Told only now: iPhone shows no card on the lock screen for a name that was set before the sound began.
     const { id } = audio.get()
     if (named !== ticket && id !== null) {
       named = ticket
@@ -181,7 +181,6 @@ function startSurah(id: number) {
   // the next one takes its place just before.
   el.loop = until > lastOf(surah) || repeat
   load(el, surahUrl(whole, surah.n))
-  announce(id)
 }
 
 /** Goes to the wanted ayah as soon as both the file and the times are here. */
@@ -273,7 +272,6 @@ function startAyah(id: number, basmala = opensWithBasmala(id)) {
     ahead.preload = 'auto'
     ahead.src = ayahUrl(next)
   }
-  announce(id)
 }
 
 function followAyah() {
@@ -428,5 +426,7 @@ settings.subscribe(() => {
   if (more && surah && id !== null) startAyah(id, false)
 })
 audio.subscribe(() => {
-  if ('mediaSession' in navigator && audio.get().id !== null) navigator.mediaSession.playbackState = audio.get().playing ? 'playing' : 'paused'
+  const { id, playing, loading } = audio.get()
+  // While a file is on its way nothing is said: it is neither playing nor paused.
+  if ('mediaSession' in navigator && id !== null && (playing || !loading)) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused'
 })
