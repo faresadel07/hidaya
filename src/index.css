@@ -43,9 +43,17 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { height: 100%; background: #0a1230; color: var(--ink); font: 100%/1.55 var(--ui); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: dark; }
+html { height: 100%; background: #2f6fb8; color: var(--ink); font: 100%/1.55 var(--ui); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: dark; }
 body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-font-smoothing: antialiased; }
 #root { position: fixed; inset: 0; isolation: isolate; }
+/* Opened from the Home Screen, iOS makes the view one status bar too short and leaves a band under it. It gives the
+   whole screen only to a page that is as tall as the screen (WebKit 301108). Never taller, or the page would scroll. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html { height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+}
+:root[data-mode='auto'] { background: #0a1230; }
+:root[data-mode='night'] { background: #05060c; }
+:root[data-mode='comfort'] { background: #24170d; }
 h1, h2, h3, p, ul, ol, figure, blockquote { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 button, input, select { font: inherit; color: inherit; }
