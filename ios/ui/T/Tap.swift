@@ -32,10 +32,10 @@ final class lock: Base {
   }
   func testAll() {
     continueAfterFailure = true
-    s.launch(); sleep(5); s.open(URL(string: "http://localhost:5180/about")!); sleep(40); shot("a-warm")
+    s.launch(); sleep(5); s.open(URL(string: "https://hidaya-pearl.vercel.app/about")!); sleep(40); shot("a-warm")
     let X = s.buttons["Close"].firstMatch
     if X.exists { X.tap() } else { s.coordinate(withNormalizedOffset: CGVector(dx: 0.905, dy: 0.709)).tap() }
-    sleep(2); s.open(URL(string: "http://localhost:5180/mushaf/604")!)
+    sleep(2); s.open(URL(string: "https://hidaya-pearl.vercel.app/mushaf/604")!)
     print("TAP ready \(s.webViews.buttons["استماع"].firstMatch.waitForExistence(timeout: 90))"); sleep(12); shot("a-page")
     for i in 0..<3 { press("==", "استماع"); sleep(3); if any(s, "==", "متواصل").exists { break }; print("TAP again \(i)") }
     shot("b-sheet"); press("==", "متواصل"); press("BEGINSWITH", "استمع بصوت"); sleep(8); shot("c-playing")
@@ -54,7 +54,8 @@ final class art: Base {
     continueAfterFailure = true
     let s = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
     s.launch(); sleep(5); s.open(URL(string: "http://localhost:5180/t.html")!); sleep(15)
-    s.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap(); sleep(4); shot("a")
+    for _ in 0..<4 { if s.webViews.buttons["on"].firstMatch.exists { break }; s.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap(); sleep(4) }
+    sleep(8); shot("a")
     let lock = NSSelectorFromString("pressLockButton")
     XCUIDevice.shared.press(.home); sleep(2); shot("b"); XCUIDevice.shared.perform(lock); sleep(2); XCUIDevice.shared.press(.home)
     for i in 1...14 { sleep(7); shot("l\(i)"); if i % 2 == 0 { XCUIDevice.shared.perform(lock); sleep(1); XCUIDevice.shared.press(.home) } }
