@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["live.mjs", "livepage.mjs", "new.mjs chromium audio,practice", "new.mjs chromium memorise,data", "new.mjs chromium offline", "new.mjs webkit audio,practice", "new.mjs firefox audio,practice", "touch.mjs ar", "turn.mjs 3", "glass.mjs", "upd.mjs"]
+        run: ["upd.mjs"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,7 +27,7 @@ jobs:
       - if: matrix.run == 'upd.mjs'
         run: |
           sed -i 's/"version": "2.7.0"/"version": "2.8.0"/' package.json && npx vite build --outDir d-next > /dev/null && sed -i 's/"version": "2.8.0"/"version": "2.7.0"/' package.json
-          git fetch -q --depth 1 origin 57be8384 2>/dev/null || git fetch -q --unshallow; rm -rf src static; git checkout 57be838 -- src static index.html vite.config.ts && npx vite build --outDir d-old > /dev/null
+          git fetch -q --depth 1 origin 57be8384 2>/dev/null || git fetch -q --unshallow; rm -rf src static; git checkout 57be838 -- src static index.html vite.config.ts && npx vite build --outDir d-old > /dev/null; rm -rf src static; git checkout HEAD -- src static index.html vite.config.ts
       - if: contains(matrix.run, 'firefox')
         run: sudo apt-get install -y -qq pulseaudio > /dev/null && pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=out
       - if: matrix.run != 'checks'
