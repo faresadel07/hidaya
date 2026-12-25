@@ -120,7 +120,9 @@ export function openLens(bar: HTMLElement): Lens | null {
       traced = false
     }
   }
+  let late = 0
   const rest = () => {
+    window.clearTimeout(late)
     live = false
     bar.removeAttribute('data-glass')
   }
@@ -168,16 +170,23 @@ export function openLens(bar: HTMLElement): Lens | null {
   return {
     ready: () => open && traced,
     hold(x, place, from, shown) {
+      window.clearTimeout(late)
       live = true
       say({ do: 'hold', id, x, place, from, tone: tone(), shown })
     },
     move: (x, place) => say({ do: 'move', id, x, place }),
-    drop: (place, velocity) => say({ do: 'drop', id, place, velocity }),
+    drop(place, velocity) {
+      say({ do: 'drop', id, place, velocity })
+      // Whatever becomes of the glass, the page's own row comes back.
+      window.clearTimeout(late)
+      late = window.setTimeout(rest, 1600)
+    },
     close() {
       closed = true
       watch.disconnect()
       measure.disconnect()
       window.clearTimeout(soon)
+      window.clearTimeout(late)
       hears.delete(id)
       say({ do: 'close', id })
       canvas.remove()

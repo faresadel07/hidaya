@@ -77,7 +77,7 @@ svg { display: block; flex: none; }
 /* ---------- layers ---------- */
 .stage { position: absolute; inset: 0; overflow: clip; isolation: isolate; transform-origin: 50% 30%; }
 .layers, .layer { position: absolute; inset: 0; }
-.dock { position: absolute; inset-inline: 0; bottom: 0; z-index: 20; }
+.dock { overflow-x: clip; position: absolute; inset-inline: 0; bottom: 0; z-index: 20; }
 /* What scrolls under the top edge melts away, and the title waits there in small. */
 .edge { position: sticky; top: 0; height: 0; z-index: 4; pointer-events: none; }
 .edge::before { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--top) + 74px); background: linear-gradient(rgb(7 12 32 / 0.62), rgb(7 12 32 / 0.34) 55%, transparent); -webkit-mask: linear-gradient(#000 45%, transparent); mask: linear-gradient(#000 45%, transparent); }
@@ -419,7 +419,7 @@ nav.glide, .acts.glide, .tools-bar.glide { touch-action: none; }
 @keyframes arrive { from { opacity: 0; } }
 @keyframes breathe { to { opacity: 0.14; } }
 .leaf .folio { position: absolute; bottom: calc(max(var(--bottom), 10px) + 6px); inset-inline: 0; text-align: center; font-size: 0.92rem; color: var(--t2); font-weight: 550; }
-.deck { pointer-events: none; position: absolute; z-index: 6; inset-inline: 0; bottom: calc(var(--tabbar) + 8px); }
+.deck { overflow-x: clip; pointer-events: none; position: absolute; z-index: 6; inset-inline: 0; bottom: calc(var(--tabbar) + 8px); }
 .tools-bar { pointer-events: auto; width: min(calc(100% - 36px), 420px); margin-inline: auto; border-radius: 27px; --pad: 4px; }
 .tools-bar button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; border-radius: 23px; font-size: 0.86rem; font-weight: 600; white-space: nowrap; }
 .tools-bar .lens { border-radius: 23px; }
