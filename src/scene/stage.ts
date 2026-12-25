@@ -143,7 +143,7 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
   const orb = { ...sky.get() }
   const flow = { scroll: 0, toScroll: 0, centre: 0, toCentre: 0, lean: 0, toLean: 0 }
   let ratio = Math.min(window.devicePixelRatio || 1, 1.75)
-  let [frame, last, slow, turn] = [0, 0, 0, 0]
+  let [frame, last, seen, slow, turn] = [0, 0, 0, 0, 0]
   let [dirty, lost, over, mirrored] = [true, false, false, true]
   let shadowKey = ''
 
@@ -184,7 +184,7 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
     for (const o of scene.children) o.visible = true
   }
 
-  const paint = (t: number, dt: number, calm: boolean) => {
+  const paint = (t: number, dt: number, calm: boolean, held: boolean) => {
     size()
     const target = sky.get()
     const ease = (rate: number) => (calm || !last ? 1 : 1 - Math.exp(-dt * rate))
@@ -237,7 +237,7 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
     castShadows()
 
     skyOrb.value.set(orb.x, orb.y)
-    if (mirrored && (dirty || turn++ % 2 === 0)) {
+    if (mirrored && (dirty || (!held && turn++ % 2 === 0))) {
       u.res.value.set(mirror.width, mirror.height)
       u.scale.value = ratio / 2
       u.horizon.value.set(horizon, 2 * horizon - 1)
@@ -266,33 +266,45 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
       Math.abs(flow.toScroll - flow.scroll) + Math.abs(flow.toCentre - flow.centre) + Math.abs(flow.toLean - flow.lean) > 0.003
     )
   }
+  // Every screen refresh gets a picture. A device that cannot keep up gives way step by step: sharpness first, then the reflection,
+  // then every second refresh, always at an even beat, because an uneven one is what the eye reads as stuttering.
+  let [beat, every, tick, touched] = [16.7, 1, 0, performance.now()]
+  const giveWay = () => {
+    if (ratio > 1) ratio = Math.max(1, ratio * 0.8)
+    else if (mirrored) mirrored = false
+    else if (ratio > 0.75) ratio = 0.75
+    else every = 2
+  }
   const draw = (t: number) => {
     frame = 0
     if (lost || over || document.hidden) return
-    // The last picture stays while something moves above it, and time does not jump afterwards.
-    if (steady() && !dirty) {
-      last = t
-      return ask()
-    }
-    const gap = t - last
+    const gap = t - seen
+    seen = t
+    // The shortest refresh this screen gives: 120 or 60 a second, or 30 while it saves power.
+    if (gap > 4) beat = Math.min(Math.max(16.7, gap), beat * 1.002)
     const calm = still()
-    const busy = moving()
-    if (busy || dirty || (!calm && gap >= 38)) {
-      // Step down until this device keeps up, first in sharpness and then in reflections.
-      if (last && gap < 1000 && !dirty && !calm) {
-        slow = gap > (busy ? 45 : 80) ? slow + 1 : Math.max(0, slow - 1)
-        if (slow > 9) {
-          slow = 0
-          if (ratio > 0.8) ratio = Math.max(0.75, ratio * 0.78)
-          else mirrored = false
-        }
+    if (gap < 400 && !dirty && !calm) {
+      slow = Math.max(0, slow + (gap > beat * 1.6 ? 1 : -0.34))
+      if (slow > 12) {
+        slow = 0
+        giveWay()
       }
-      paint(t, Math.min(gap, 100) / 1000, calm)
+    }
+    const busy = moving()
+    // The weakest devices hold the picture while a finger moves something; the others only rest the reflection.
+    const held = steady()
+    // Left alone for a while, half the pictures are enough, and the battery lasts.
+    const pace = Math.max(every, !busy && t - touched > 12_000 && beat < 20 ? 2 : 1)
+    if (dirty || ((busy || !calm) && !(held && every > 1) && ++tick % pace === 0)) {
+      paint(t, Math.min(t - last, 100) / 1000, calm, held)
       last = t
       dirty = false
       canvas.style.opacity = '1'
-    }
+    } else if (held && every > 1) last = t
     if (!calm || moving()) ask()
+  }
+  const touch = () => {
+    touched = performance.now()
   }
   const ask = () => {
     if (!frame && !over) frame = requestAnimationFrame(draw)
@@ -328,6 +340,7 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
   canvas.addEventListener('webglcontextrestored', onBack)
   document.addEventListener('visibilitychange', nudge)
   window.addEventListener('pointermove', lean, { passive: true })
+  window.addEventListener('pointerdown', touch, { passive: true, capture: true })
   const unsubscribe = sky.subscribe(ask)
   ask()
   return {
@@ -353,6 +366,7 @@ export async function createStage(canvas: HTMLCanvasElement, still: () => boolea
       canvas.removeEventListener('webglcontextrestored', onBack)
       document.removeEventListener('visibilitychange', nudge)
       window.removeEventListener('pointermove', lean)
+      window.removeEventListener('pointerdown', touch, { capture: true })
       for (const g of [mosque, floating, halo, cover]) g.dispose()
       for (const target of [shade, mirror]) target.dispose()
       renderer.dispose()
