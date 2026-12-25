@@ -6,7 +6,7 @@ const p = await c.newPage()
 const bad = []
 p.on('pageerror', (e) => bad.push('error ' + e.message))
 p.on('response', (r) => { if (r.status() >= 400) bad.push(r.status() + ' ' + r.url()) })
-for (const [n, u] of [['home', '/'], ['page', '/quran/50'], ['quran', '/quran']]) {
+for (const [n, u] of [['home', '/'], ['page', '/mushaf/50'], ['quran', '/mushaf']]) {
   await p.goto(B + u); await p.waitForTimeout(6000)
   await p.screenshot({ path: `shots/${n}.png` })
   console.log(n, p.url(), JSON.stringify((await p.innerText('body')).slice(0, 220)))
