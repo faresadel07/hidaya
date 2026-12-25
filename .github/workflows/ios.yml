@@ -5,20 +5,60 @@ on:
 permissions:
   contents: read
 jobs:
-  live:
+  chrome:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 14
     strategy:
       fail-fast: false
-      matrix: { run: ["livepage.mjs", "touch.mjs ar", "turn.mjs 3"] }
-    env: { BASE: "https://hidaya-pearl.vercel.app" }
+      matrix:
+        run: ["checks", "touch.mjs ar", "touch.mjs en", "turn.mjs 3", "first.mjs", "scan.mjs 390x844", "fonts.mjs"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: node ios/live.mjs
-      - run: SLOW=2 node ios/${{ matrix.run }}
+      - if: matrix.run == 'checks'
+        run: npx tsc -b && npx oxlint src shared api server tests && npx vitest run && npm audit --omit=dev
+      - if: matrix.run != 'checks'
+        run: npm run build && (nohup npx vite preview --port 5180 --strictPort > preview.log 2>&1 &) && sleep 4
+      - if: matrix.run != 'checks'
+        run: SLOW=2 node ios/${{ matrix.run }}
+      - id: name
+        if: always()
+        run: echo "n=$(echo '${{ matrix.run }}' | tr ' ./,' '----')" >> $GITHUB_OUTPUT
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "live-${{ strategy.job-index }}", path: "shots/*", if-no-files-found: ignore }
+        with: { name: "${{ steps.name.outputs.n }}", path: "shots/*", if-no-files-found: ignore }
+  safari:
+    if: contains(github.event.head_commit.message, 'simulator')
+    runs-on: macos-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ["new", "old"]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - if: matrix.run == 'old'
+        run: git checkout b61f1c3 -- src index.html vite.config.ts
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && npm run build && (nohup npx vite preview --port 5180 --strictPort > preview.log 2>&1 &)
+      - run: |
+          xcrun simctl list runtimes
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];k=sorted([r for r in d if 'iOS' in r and any('iPhone' in x['name'] for x in d[r])],key=lambda r:[int(n) for n in r.split('iOS-')[1].split('-')])[-1];print([x['udid'] for x in d[k] if 'iPhone' in x['name']][0])")
+          echo "UDID=$ID" >> $GITHUB_ENV
+          xcrun simctl boot $ID && xcrun simctl bootstatus $ID -b
+      - run: brew list xcodegen >/dev/null 2>&1 || brew install -q xcodegen
+      - name: tap
+        run: |
+          cd ios/ui && xcodegen -q
+          mkdir -p ../../shots; (xcrun simctl io $UDID recordVideo --codec h264 -f ../../shots/v.mov > /dev/null 2>&1 & echo $! > pid)
+          xcodebuild test -project Tap.xcodeproj -scheme Tap -destination "id=$UDID" -resultBundlePath r.xcresult > x.log 2>&1 || true
+          kill -INT $(cat pid) || true; sleep 4
+          echo "node ios"; grep -A60 -E "^TAP|error:|Failing|TEST (FAILED|SUCC)|failed" x.log | head -200
+          mkdir -p ../../shots && xcrun xcresulttool export attachments --path r.xcresult --output-path ../../shots || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "sim-${{ matrix.run }}", path: "shots/*" }

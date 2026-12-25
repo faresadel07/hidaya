@@ -1,34 +1,32 @@
 import XCTest
 final class Tap: XCTestCase {
   let s = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+  let h = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+  let w = XCUIApplication(bundleIdentifier: "com.apple.webapp")
   func shot(_ n: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
-  func open(_ path: String) { s.open(URL(string: "http://localhost:5180" + path)!); sleep(5) }
-  func find(_ label: String) -> XCUIElement { s.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", label, label)).firstMatch }
+  func any(_ a: XCUIApplication, _ l: String) -> XCUIElement { a.descendants(matching: .any).matching(NSPredicate(format: "label == %@", l)).firstMatch }
+  func press(_ l: String, _ t: Double = 6) -> Bool {
+    let e = any(s, l); guard e.waitForExistence(timeout: t) else { print("TAP no \(l)"); shot("no-\(l)"); return false }
+    if e.isHittable { e.tap() } else { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    sleep(2); return true
+  }
   func testAll() {
     continueAfterFailure = true
-    s.launch(); open("/mushaf/50"); sleep(12); let x = s.buttons["Close"].firstMatch; if x.exists { x.tap() }; let d = s.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.66)); if s.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "View Bookmarks")).firstMatch.exists { d.tap() }; sleep(1); shot("first")
-    let list: [(String, String, String)] = [
-      ("/mushaf/50", "الفهرس", "إغلاق"), ("/mushaf/50", "استماع", "إغلاق"), ("/mushaf/50", "بحث", "إغلاق"), ("/mushaf/50", "خيارات", "إغلاق"),
-      ("/mushaf/50", "الأذكار", "أذكار الصباح"), ("/", "الإعدادات", "حساب المواقيت"), ("/", "الصحبة", "صحبة"), ("/", "اختر مدينتك", "إغلاق"),
-      ("/adhkar", "أذكار الصباح", "إغلاق"), ("/adhkar", "أذكار النوم", "إغلاق"),
-    ]
-    for (k, (path, label, want)) in list.enumerated() {
-      open(path)
-      let b = find(label)
-      guard b.waitForExistence(timeout: 6) else { print("TAP \(k) \(path) \(label) NOT FOUND"); shot("missing\(k)"); continue }
-      let f = b.frame
-      s.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap()
-      let hit = find(want).waitForExistence(timeout: 4)
-      shot("tap\(k)")
-      var second = ""
-      if !hit { s.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap(); second = find(want).waitForExistence(timeout: 4) ? "second tap opens" : "second tap nothing"; shot("again\(k)") }
-      print("TAP \(k) \(path) \(label) \(Int(f.midX)),\(Int(f.midY)) \(hit ? "ONE TAP" : "MISSED") \(second)")
-    }
-    // Turning the page with a real finger, slowly and then thrown.
-    open("/mushaf/50"); sleep(3)
-    let a = s.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.62)), b = s.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
-    a.press(forDuration: 0.05, thenDragTo: b, withVelocity: 260, thenHoldForDuration: 0.1); sleep(2); shot("turned")
-    a.press(forDuration: 0.02, thenDragTo: b, withVelocity: .fast, thenHoldForDuration: 0); sleep(2); shot("thrown")
-    print("TAP page \(s.webViews.firstMatch.exists)")
+    s.launch(); s.open(URL(string: "http://localhost:5180/")!); sleep(14)
+    let x = s.buttons["Close"].firstMatch; if x.exists { x.tap() }; sleep(1); shot("safari")
+    if !any(s, "Share").exists { _ = press("More") }
+    _ = press("Share"); shot("share")
+    if !any(s, "Add to Home Screen").exists { if any(s, "View More").exists { _ = press("View More") } else { s.swipeUp() }; sleep(1) }
+    if !any(s, "Add to Home Screen").exists { s.swipeUp(); sleep(1) }
+    if !press("Add to Home Screen") { print("TAP tree", s.debugDescription.prefix(6000)) }
+    shot("adding"); if !press("Add") { print("TAP tree", s.debugDescription.prefix(6000)) }
+    sleep(2); shot("home")
+    let icon = h.icons["هداية"].firstMatch
+    guard icon.waitForExistence(timeout: 8) else { print("TAP no icon"); return }
+    if !icon.isHittable { XCUIDevice.shared.press(.home); sleep(2) }
+    icon.tap(); sleep(3); shot("app3s"); sleep(9); shot("app")
+    for (i, dx) in [0.37, 0.61, 0.17].enumerated() { h.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.93)).tap(); sleep(5); shot("tab\(i)") }
+    h.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.1)).tap(); sleep(3); shot("top")
+    print("TAP done")
   }
 }
