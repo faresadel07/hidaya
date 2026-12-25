@@ -182,10 +182,9 @@ export async function show(canvas: HTMLCanvasElement, piece: Piece, calm: boolea
     scene.traverse((o) => {
       if (!(o instanceof Mesh)) return
       o.geometry.dispose()
-      for (const m of [o.material].flat()) {
-        m.map?.dispose()
-        m.dispose()
-      }
+      // The materials themselves are not disposed of: their compiled programs would go with them, and building those again
+      // on every visit stops the whole page for a moment.
+      for (const m of [o.material].flat()) m.map?.dispose()
     })
     sun.dispose()
   }

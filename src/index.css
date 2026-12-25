@@ -254,7 +254,8 @@ nav.glide, .acts.glide, .tools-bar.glide { touch-action: none; }
 .hero .sub { color: rgb(255 255 255 / 0.92); font-weight: 550; text-shadow: 0 1px 12px rgb(10 20 60 / 0.4); }
 .hero { position: relative; }
 .arc { width: 100%; aspect-ratio: 360 / 148; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; position: relative; }
-/* The whole sky answers the finger, the words over it included. */
+/* The whole sky answers the finger, the words over it included, but never the buttons above them. */
+.today .bar { position: relative; z-index: 2; }
 .arc::before { content: ''; position: absolute; inset: -190px 0 -40px; }
 .arc:active { cursor: grabbing; }
 .today .arc { max-width: 520px; }

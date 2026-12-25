@@ -205,7 +205,7 @@ function DayRings({ sets, day, now }: { sets: DhikrSet[]; day: string; now: stri
 }
 
 export default function Today() {
-  const now = useNow(1000)
+  const now = useNow(60_000)
   const s = useStore(settings)
   const page = useStore(reading)
   const { state } = useStore(social)

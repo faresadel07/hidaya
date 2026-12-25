@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["pace.mjs", "turn.mjs 5"]
+        run: ["pace.mjs", "touch.mjs ar", "touch.mjs en", "look.mjs 0/6", "look.mjs 1/6", "look.mjs 5/6", "axe2.mjs auto ar", "checks"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,7 +30,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: "${{ steps.name.outputs.n }}", path: "shots/*", if-no-files-found: ignore }
   safari:
-    if: false
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
