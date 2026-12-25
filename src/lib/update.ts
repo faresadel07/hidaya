@@ -1,6 +1,6 @@
 import { registerSW } from 'virtual:pwa-register'
 import { t } from './i18n'
-import { tell } from './island'
+import { notice, tell } from './island'
 
 /**
  * A new version downloads in the background and waits. It takes over when nobody is in the middle of something:
@@ -18,6 +18,11 @@ let checked = 0
 const busy: (() => boolean)[] = [() => !!document.querySelector('.sheet, input:focus')]
 export const keepWhile = (fn: () => boolean) => void busy.push(fn)
 const take = () => void swap?.(true)
+/** Told once nothing else is being said, so that it never covers an undo. */
+function offer() {
+  if (notice.get()) window.setTimeout(offer, 1000)
+  else tell({ title: t('وصلت نسخة جديدة'), detail: t('أو تُحدَّث وحدها حين تخرج من التطبيق'), action: { label: t('حدّث'), run: take } }, 9000)
+}
 
 export function keepUpToDate() {
   if (!('serviceWorker' in navigator)) return
@@ -28,9 +33,11 @@ export function keepUpToDate() {
     immediate: true,
     onRegisteredSW: (_, r) => (worker = r),
     onNeedRefresh() {
+      // The very first download, met halfway by a second page, is not an update: there is nothing older to replace.
+      if (worker && !(worker.active && worker.waiting)) return
       waiting = true
       if (wanted || (!touched && performance.now() < 5000) || (document.hidden && !busy.some((b) => b()))) take()
-      else tell({ title: t('وصلت نسخة جديدة'), detail: t('أو تُحدَّث وحدها حين تخرج من التطبيق'), action: { label: t('حدّث'), run: take } }, 9000)
+      else offer()
     },
   })
   document.addEventListener('visibilitychange', () => {
