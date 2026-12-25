@@ -66,3 +66,7 @@ button.round.glass, a.round.glass { border-radius: 50%; corner-shape: round; }
 .muted { color: var(--ink-2); font-size: 0.92rem; }
 .empty { text-align: center; padding: 34px 20px; color: var(--ink-2); display: grid; gap: 14px; justify-items: center; }
 .stack { display: grid; gap: 12px; }
+/* Saved things: each card carries its own way out, clear of the text. */
+.kept, .kept > li { position: relative; }
+.kept .card { padding-bottom: 66px; }
+.kept li > .chip { position: absolute; bottom: 12px; inset-inline: 0; width: fit-content; min-height: 44px; margin-inline: auto; padding: 0 20px; border-radius: 22px; }

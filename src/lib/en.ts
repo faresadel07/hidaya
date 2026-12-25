@@ -204,6 +204,8 @@ const words: Record<string, string> = {
   'محفوظاتك': 'Favourites',
   'كل آية أو ذكر أو حديث تحفظه يظهر هنا، على جهازك فقط.': 'Every ayah, dhikr or hadith you save appears here, on your device only.',
   'إزالة من المحفوظات': 'Remove from favourites',
+  'إزالة': 'Remove',
+  'أُزيلت من محفوظاتك': 'Removed from favourites',
   'إغلاق': 'Close',
   'تقبّل الله منك': 'May Allah accept it from you',
   'انتهت الأدعية': 'You reached the end',

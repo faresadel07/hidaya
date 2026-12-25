@@ -81,3 +81,20 @@ test('every reciter with whole surahs has the times of all 6236 ayat, in order',
 test('every surah has its cover for the lock screen', () => {
   for (let n = 1; n <= 114; n++) expect(existsSync(`static/art/${String(n).padStart(3, '0')}.jpg`)).toBe(true)
 })
+
+test('a saved thing is taken out, and undo puts it back in its place once', async () => {
+  const { bookmarks, favourites, takeOut } = await fresh()
+  favourites.set(['a', 'b', 'c'])
+  const undo = takeOut(favourites, (x) => x === 'b')
+  expect(favourites.get()).toEqual(['a', 'c'])
+  undo()
+  undo()
+  expect(favourites.get()).toEqual(['a', 'b', 'c'])
+  takeOut(favourites, (x) => x === 'nothing')()
+  expect(favourites.get()).toEqual(['a', 'b', 'c'])
+  bookmarks.set([{ id: 9, at: 2 }, { id: 5, at: 1 }])
+  const back = takeOut(bookmarks, (b) => b.id === 9)
+  bookmarks.set([])
+  back()
+  expect(bookmarks.get()).toEqual([{ id: 9, at: 2 }])
+})

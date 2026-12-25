@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["checks", "count.mjs chromium", "count.mjs chromium again", "count.mjs webkit", "count.mjs firefox"]
+        run: ["checks", "kept.mjs chromium", "kept.mjs webkit", "kept.mjs firefox"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,12 +45,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["np"]
+        run: ["dhikr"]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - if: startsWith(matrix.run, 'nudge')
         run: cat ios/nudge.ts >> src/main.tsx
+      - if: matrix.run == 'dhikr'
+        run: cat ios/pointers.ts >> src/main.tsx
       - if: startsWith(matrix.run, 'old')
         run: rm -rf src && git checkout b61f1c3 -- src index.html vite.config.ts
       - uses: actions/setup-node@v4
