@@ -35,7 +35,11 @@ final class Tap: XCTestCase {
     let icon = h.icons["هداية"].firstMatch
     guard icon.waitForExistence(timeout: 30) else { print("TAP no icon"); return }
     shot("springboard"); if !icon.isHittable { XCUIDevice.shared.press(.home); sleep(2) }
-    icon.tap(); sleep(6); shot("app6s"); sleep(20); shot("app")
+    icon.tap(); sleep(6); shot("app6s")
+    for i in 1...6 { sleep(12); shot("still\(i)") }
+    w.terminate(); sleep(3); XCUIDevice.shared.press(.home); sleep(3)
+    if icon.isHittable { icon.tap() }
+    for i in 1...4 { sleep(10); shot("again\(i)") }
     for (i, dx) in [0.37, 0.61, 0.17].enumerated() { h.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.93)).tap(); sleep(5); shot("tab\(i)") }
     h.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.1)).tap(); sleep(3); shot("top")
     let p = { (x: Double) in self.h.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.935)) }
