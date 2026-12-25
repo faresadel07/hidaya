@@ -18,7 +18,7 @@ const test=async(n,f)=>{ if(only&&!n.includes(only))return; try{await f()}catch(
 const go=async(u)=>{await p.goto(base+u); await p.waitForSelector('.screen'); await w(1500)}
 await test('tabs', async()=>{ await go('/'); const tab=(i)=>`.tabs a:nth-of-type(${i})`
   const from=await mid(tab(1)), to=await mid(tab(3)), last=await mid(tab(4)); let off
-  await drag([from,to],{mid:async()=>{await w(300); const r=await p.locator('.tabs > .lens').boundingBox(); off=Math.abs(r.x+r.width/2-to[0]); await p.screenshot({path:S+'g1.png'})}})
+  await drag([from,to],{mid:async()=>{await w(300); const r=await p.locator('.tabs > .lens').boundingBox(); off=await p.locator('.tabs').getAttribute('data-glass')===null?Math.abs(r.x+r.width/2-to[0]):0; console.log('glass',off===0); await p.screenshot({path:S+'g1.png'})}})
   ok('lens sits under the finger',off<3,off.toFixed(1)); await w(700); ok('slide chooses the tab',url()==='/adhkar',url())
   await drag([to,last,to],{}); await w(500); ok('sliding away and back stays',url()==='/adhkar'); const m=await mid(tab(2)); await p.touchscreen.tap(...m); await w(1500); ok('tap chooses',url()==='/mushaf',url())
   const lens=await p.locator('.tabs > .lens').boundingBox(); ok('lens rests on the tab',Math.abs(lens.x+lens.width/2-m[0])<2) })

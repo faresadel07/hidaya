@@ -12,21 +12,26 @@ final class Tap: XCTestCase {
   }
   func testAll() {
     continueAfterFailure = true
-    s.launch(); s.open(URL(string: "http://localhost:5180/")!); sleep(14)
-    let x = s.buttons["Close"].firstMatch; if x.exists { x.tap() }; sleep(1); shot("safari")
-    if !any(s, "Share").exists { _ = press("More") }
-    _ = press("Share"); shot("share")
+    s.launch(); s.open(URL(string: "http://localhost:5180/")!)
+    let there = s.webViews.staticTexts["اليوم"].firstMatch.waitForExistence(timeout: 70); print("TAP page \(there)"); sleep(6)
+    let x = any(s, "close"), X = s.buttons["Close"].firstMatch
+    if X.exists { X.tap() } else if x.exists { x.tap() } else { s.coordinate(withNormalizedOffset: CGVector(dx: 0.905, dy: 0.709)).tap() }
+    sleep(2); shot("safari")
+    let more = s.coordinate(withNormalizedOffset: CGVector(dx: 0.856, dy: 0.934))
+    more.tap(); sleep(2); if !any(s, "Share").exists { more.tap(); sleep(2) }
+    shot("menu"); _ = press("Share"); sleep(2); shot("share")
     if !any(s, "Add to Home Screen").exists { if any(s, "View More").exists { _ = press("View More") } else { s.swipeUp() }; sleep(1) }
     if !any(s, "Add to Home Screen").exists { s.swipeUp(); sleep(1) }
-    if !press("Add to Home Screen") { print("TAP tree", s.debugDescription.prefix(6000)) }
-    shot("adding"); if !press("Add") { print("TAP tree", s.debugDescription.prefix(6000)) }
+    _ = press("Add to Home Screen"); shot("adding"); _ = press("Add")
     sleep(2); shot("home")
     let icon = h.icons["هداية"].firstMatch
     guard icon.waitForExistence(timeout: 8) else { print("TAP no icon"); return }
     if !icon.isHittable { XCUIDevice.shared.press(.home); sleep(2) }
-    icon.tap(); sleep(3); shot("app3s"); sleep(9); shot("app")
+    icon.tap(); sleep(6); shot("app6s"); sleep(20); shot("app")
     for (i, dx) in [0.37, 0.61, 0.17].enumerated() { h.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.93)).tap(); sleep(5); shot("tab\(i)") }
     h.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.1)).tap(); sleep(3); shot("top")
+    let p = { (x: Double) in self.h.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.935)) }
+    p(0.85).press(forDuration: 0.6, thenDragTo: p(0.2), withVelocity: 180, thenHoldForDuration: 0.8); sleep(3); shot("slid")
     print("TAP done")
   }
 }
