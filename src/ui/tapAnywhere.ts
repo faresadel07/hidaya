@@ -1,7 +1,7 @@
 import { useRef, type PointerEvent } from 'react'
 
 /** What answers for itself and must never count. */
-const OWN = 'button:not([data-tap]), a, input, .sheet, .island, [role="slider"]'
+const OWN = 'button:not([data-tap]), a, input'
 /** A finger that travels further than this scrolls or turns; one that stays longer is holding the phone. */
 const FAR = 12
 const LONG = 700
@@ -51,7 +51,8 @@ export function useTapAnywhere(tap: () => void) {
     area: {
       onScrollCapture: () => void (scrolled.current = performance.now()),
       onPointerDown: (e: PointerEvent<HTMLElement>) => {
-        if (e.button !== 0 || (e.target as Element).closest(OWN)) return
+        // Sheets are drawn elsewhere on the page, yet their events pass through here.
+        if (e.button !== 0 || !e.currentTarget.contains(e.target as Element) || (e.target as Element).closest(OWN)) return
         // A touch that stops a moving text only stops it.
         if (performance.now() - scrolled.current < 90) return
         fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, at: performance.now() })

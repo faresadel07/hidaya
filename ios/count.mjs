@@ -28,14 +28,14 @@ const n = async (p) => +((await p.left()).match(/[٠-٩]+/)?.[0] ?? '-1').replac
   await p.getByRole('button', { name: 'تراجع' }).click(); await wait(200); ok('undo', await n(p) === 7, await p.left())
   await p.locator('.counter').focus(); await p.keyboard.press('Enter'); await wait(500); ok('keyboard', await n(p) === 8, await p.left())
   await p.locator('.counter').evaluate((e) => e.click()); await wait(500); ok('screen reader', await n(p) === 9, await p.left())
-  await p.getByRole('button', { name: 'حفظ في محفوظاتك' }).click(); await p.locator('.count .chip').first().click(); await wait(800); const s = await n(p); await p.mouse.click(195, 700); await wait(500); ok('buttons and the sheet do not count', s === 9 && await n(p) === 9, await p.left()); await p.keyboard.press('Escape'); await wait(700)
+  await p.getByRole('button', { name: 'حفظ في محفوظاتك' }).click(); await p.locator('.count .chip').first().click(); await wait(800); const s = await n(p); await p.screenshot({ path: `shots/${kind}-sheet.png` }); await p.tap(195, 120); await wait(900); ok('sheet closed', !(await p.locator('.sheet').count())); ok('buttons and the sheet do not count', s === 9 && await n(p) === 9, await p.left());
   if (kind === 'chromium') {
     for (let i = 0; i < 3; i++) { await p.T('touchStart', [[195, 400]]); for (let y = 390; y > 300; y -= 10) await p.T('touchMove', [[195, y]]); await p.T('touchEnd', []); await wait(150) } ok('scrolling does not count', await n(p) === 9, await p.left())
     await p.T('touchStart', [[195, 400]]); await wait(900); await p.T('touchEnd', []); await wait(200); ok('holding does not count', await n(p) === 9, await p.left())
     const was = await n(p); for (let i = 0; i < 5; i++) { await p.T('touchStart', [[80, 600, 1]]); await wait(60); await p.T('touchStart', [[80, 600, 1], [310, 600, 2]]); await wait(30); await p.T('touchEnd', [[310, 600, 2]]); await wait(60); await p.T('touchEnd', []); await wait(60) } ok('two thumbs, overlapping', await n(p) === was + 10, await p.left()); await p.screenshot({ path: `shots/${kind}-2.png` })
   }
   // Quick taps run on past the end: the next dhikr stays untouched.
-  while (await n(p) < big.repeat - 5) { await p.tap(195, 380); await wait(70) }
+  for (let g = 0; g < 40 && await n(p) < big.repeat - 5; g++) { await p.tap(195, 380); await wait(70) }
   for (let i = 0; i < 14; i++) { await p.tap(195, 380); await wait(110) } await wait(900)
   ok('the next one waits to be read', await n(p) === 0, await p.left()); await p.screenshot({ path: `shots/${kind}-3.png` })
   await p.tap(195, 380); await wait(150); ok('and counts on the next tap', (await n(p)) === 1 || (await p.left()) === 'end', await p.left()); await c.close()
