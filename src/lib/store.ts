@@ -26,17 +26,27 @@ export function createStore<T>(initial: T): Store<T> {
 
 const PREFIX = 'hidaya2:'
 
+export interface Saved<T> extends Store<T> {
+  /** Reads a value from outside, such as a backup, with the same checks. Undefined when it is not sound. */
+  parse(v: unknown): T | undefined
+}
+
 /**
  * A store kept in localStorage and in step across tabs. `check` rejects damaged
  * or outdated values, in which case the default is used instead of crashing.
+ * With `mend`, a value with some damaged parts is put right before it is checked, so one bad part does not cost the rest.
  */
-export function createSaved<T>(key: string, fallback: T, check: (v: unknown) => v is T): Store<T> {
+export function createSaved<T>(key: string, fallback: T, check: (v: unknown) => v is T, mend?: (v: unknown) => unknown): Saved<T> {
+  const parse = (v: unknown): T | undefined => {
+    const merged = isRecord(fallback) && isRecord(v) ? { ...fallback, ...v } : v
+    const whole = mend ? mend(merged) : merged
+    return check(whole) ? whole : undefined
+  }
   const read = (raw: string | null): T => {
     if (raw === null) return fallback
     try {
-      const v: unknown = JSON.parse(raw)
-      const merged = isRecord(fallback) && isRecord(v) ? { ...fallback, ...v } : v
-      return check(merged) ? merged : fallback
+      const v = parse(JSON.parse(raw))
+      return v === undefined ? fallback : v
     } catch {
       return fallback
     }
@@ -65,7 +75,7 @@ export function createSaved<T>(key: string, fallback: T, check: (v: unknown) => 
       store.set(e.key === null ? fallback : read(e.newValue))
       external = false
     })
-  return store
+  return { ...store, parse }
 }
 
 export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)

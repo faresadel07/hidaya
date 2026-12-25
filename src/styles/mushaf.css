@@ -1,0 +1,120 @@
+/* ---------- a leaf of the mushaf ---------- */
+.folio-card { --p1: #fbf4e2; --p2: #efe1c2; --rule: #b48a3c; position: relative; display: grid; grid-template-rows: 1fr auto; gap: 10px; min-height: 196px; padding: 18px 16px 14px; border-radius: 26px; corner-shape: squircle; color: #33240f; background: radial-gradient(120% 90% at 50% 20%, var(--p1), var(--p2)); text-align: center; box-shadow: 0 14px 34px -18px rgb(0 0 0 / 0.6), inset 0 0 0 0.5px rgb(255 255 255 / 0.6); transition: transform 0.5s var(--spring); }
+@supports (corner-shape: squircle) { .folio-card { border-radius: 40px; } }
+.folio-card:active { transform: scale(0.972); transition: transform 0.12s ease-out; }
+.folio-card::before, .folio-card::after { content: ''; position: absolute; pointer-events: none; border-radius: 17px; }
+.folio-card::before { inset: 9px; border: 1.5px solid var(--rule); opacity: 0.75; }
+.folio-card::after { inset: 13px; border: 0.5px solid var(--rule); opacity: 0.6; border-radius: 13px; }
+.folio-card .surah-name { font-size: 2.9rem; align-self: center; color: #2a1c08; }
+.folio-card b { display: block; font-size: 1.06rem; }
+.folio-card span.at { font-size: 0.88rem; color: #6d5731; }
+.lantern-card { min-height: 196px; display: grid; grid-template-rows: 1fr auto; gap: 10px; text-align: center; padding: 18px 14px 16px; justify-items: center; }
+
+@media (min-width: 940px) {
+  .today > .left { min-height: calc(100svh - var(--top) - var(--tabbar) - 30px); }
+  .today { display: grid !important; grid-template-columns: 1.08fr 1fr; gap: 20px 32px; align-items: start; }
+  .today > .left { position: sticky; top: 0; }
+  .today .grid { gap: 16px; }
+  .page.split { max-width: 1000px; }
+}
+
+/* A phone on its side: use the width, and let the long parts scroll. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+  .today { display: grid !important; grid-template-columns: 1fr 1fr; gap: 14px 24px; align-items: start; }
+  .today > .left { min-height: 0; }
+  .hero .big { font-size: 3.6rem; }
+}
+
+/* ---------- mushaf ---------- */
+.paper { --p: #fff; --t: #14161c; --t2: #6d717b; --hl: rgb(30 110 230 / 0.13); --play: rgb(235 165 40 / 0.24); --edge: #e4e5e9; background: var(--p); color: var(--t); color-scheme: light; }
+.paper.sepia { --p: #f7f0e0; --t: #2b2116; --t2: #7a6a54; --hl: rgb(150 95 20 / 0.16); --edge: #e7dcc4; }
+.paper.dark { --p: #121316; --t: #d9d5cb; --t2: #9a9ea9; --hl: rgb(90 150 255 / 0.28); --play: rgb(255 197 110 / 0.24); --edge: #2c2e35; color-scheme: dark; }
+.paper :focus-visible { outline-color: var(--t); }
+.reader { position: absolute; inset: 0; display: flex; flex-direction: column; }
+/* The pages lie on each other: the open one on top, its neighbours ready below. */
+.leaves { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; outline: none; }
+.leaf { scrollbar-width: none; touch-action: pan-y pinch-zoom; }
+.spread { position: absolute; inset: 0; z-index: 3; display: flex; justify-content: center; background: var(--p); }
+.spread[inert] { z-index: 1; }
+.spread[inert]:has(+ .spread:not([inert])) { z-index: 0; }
+.spread.two { background: none; }
+.spread.two .leaf { background: var(--p); max-width: none; }
+/* A sheet on its way over; see turn.ts. */
+.turning { position: absolute; inset: 0; z-index: 4; pointer-events: none; --dark: 0 0 0; --back: #f4f4f2; }
+.sepia .turning { --dark: 70 45 10; --back: #efe5cf; }
+.dark .turning { --back: #24252a; }
+.turning .pane { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; will-change: transform; }
+.turning .sheet-of { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; background: var(--p); }
+.turning .face { position: absolute; inset: 0; }
+.turning .face > .leaf { height: 100%; }
+.turning :is(.over, .flap) .sheet-of { background: var(--back); }
+.turning .flap .sheet-of { box-shadow: 0 0 26px 2px rgb(var(--dark) / 0.32); }
+.turning .shade { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: linear-gradient(90deg, rgb(var(--dark) / calc(var(--a) * 0.34)), rgb(var(--dark) / calc(var(--b) * 0.34))); }
+.dark .turning .shade { background: linear-gradient(90deg, rgb(255 255 255 / calc(var(--a) * 0.1)), rgb(255 255 255 / calc(var(--b) * 0.1))); }
+.turning .gloss { position: absolute; left: 0; top: 0; width: 120px; transform-origin: 0 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55) 22%, rgb(var(--dark) / 0.04) 62%, transparent); }
+.dark .turning .gloss { background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07) 22%, transparent); }
+.turning .under { position: absolute; left: 0; top: 0; width: 64px; transform-origin: 0 0; will-change: transform, opacity; background: linear-gradient(90deg, rgb(var(--dark) / 0.34), rgb(var(--dark) / 0.12) 35%, transparent); }
+.dark .turning .under { background: linear-gradient(90deg, rgb(255 255 255 / 0.1), transparent 60%); }
+.leaf { flex: 1; max-width: 640px; min-width: 0; display: flex; flex-direction: column; padding: calc(var(--top) + 6px) 14px calc(max(var(--bottom), 10px) + 34px); position: relative; }
+.reader { --bars: calc(var(--tabbar) + 62px); }
+.reader[data-bars] .leaf { padding-bottom: calc(var(--bars) + 32px); }
+.spread.two .leaf { padding-inline: 34px; }
+.spread.two .leaf:first-child { box-shadow: inset 1px 0 0 var(--edge); }
+.leaf .running { display: flex; justify-content: space-between; align-items: center; height: 44px; font-size: 0.88rem; font-weight: 550; color: var(--t2); padding-inline: 8px; flex: none; }
+.reader[data-guest] .leaf .running { padding-inline-start: 44px; }
+.spread.two .leaf .running { padding-inline: 0; }
+.leaf .lines { position: relative; flex: 1; min-height: 0; container-type: size; display: grid; place-content: center; }
+.leaf .fit { --fs: min(calc(100cqw / 16.62), calc(100cqh / 15 / 1.7)); --lh: min(calc(100cqh / 15), calc(var(--fs) * 2.3)); font-size: var(--fs); width: 16.62em; }
+.leaf .fit.inverted { filter: invert(1) hue-rotate(180deg) brightness(1.15) contrast(0.76); color: var(--t); --t: #0d0d0b; --t2: #65615c; --hl: rgb(30 110 230 / 0.3); --play: rgb(235 165 40 / 0.34); }
+.line { height: var(--lh); line-height: var(--lh); display: flex; justify-content: center; white-space: nowrap; }
+.line span[data-a] { display: inline-block; height: 100%; cursor: pointer; transition: background-color 0.18s; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.line span.sel { background: var(--hl); }
+.line span.now { background: var(--play); }
+.line span[data-a], .fallback span[data-a] { transition: opacity 0.22s, background-color 0.18s; }
+/* Memorising: the words leave and a ruled line stays in their place. */
+.reader[data-memorise] .line:not(.head, .basmala) { background: linear-gradient(var(--t2), var(--t2)) center 78% / 97% 1px no-repeat; }
+.reader :is(.line, .fallback) span.veiled { opacity: 0; }
+.line.head { align-items: center; gap: 0.5em; color: var(--t); }
+.line.head::before, .line.head::after { content: ''; flex: 1; height: 0.36em; border-block: 1px solid var(--t2); opacity: 0.55; }
+.line.head b { font: 400 1.75em/1 'Surah'; direction: ltr; }
+.line.head svg { color: var(--t2); margin-inline: -0.2em; }
+.line.basmala { font-family: var(--quran); font-size: 1.12em; }
+.reader[data-bars] .leaf .folio { bottom: calc(var(--bars) + 6px); }
+/* A page on its way: thirteen soft lines, as in print. */
+.waiting { position: absolute; inset: calc(var(--top) + 60px) 26px calc(max(var(--bottom), 10px) + 50px); display: grid; align-items: center; animation: arrive 0.4s 0.25s both; }
+.reader[data-bars] .leaf > .waiting { bottom: calc(var(--bars) + 40px); }
+.lines > .waiting { inset: 6px 8px; }
+.waiting i { height: 0.7rem; border-radius: 6px; background: var(--t2); opacity: 0.32; animation: breathe 1.5s ease-in-out infinite alternate; }
+.waiting i:nth-of-type(3n) { margin-inline: 4% 0; animation-delay: -0.5s; }
+.waiting i:nth-of-type(3n + 1) { margin-inline: 0 3%; animation-delay: -1s; }
+@keyframes arrive { from { opacity: 0; } }
+@keyframes breathe { to { opacity: 0.14; } }
+.leaf .folio { position: absolute; bottom: calc(max(var(--bottom), 10px) + 6px); inset-inline: 0; text-align: center; font-size: 0.92rem; color: var(--t2); font-weight: 550; }
+.deck { overflow-x: clip; pointer-events: none; position: absolute; z-index: 6; inset-inline: 0; bottom: calc(var(--tabbar) + 8px); }
+.tools-bar { pointer-events: auto; width: min(calc(100% - 36px), 420px); margin-inline: auto; border-radius: 27px; --pad: 4px; }
+.tools-bar button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; border-radius: 23px; font-size: 0.86rem; font-weight: 600; white-space: nowrap; }
+.tools-bar .lens { border-radius: 23px; }
+.reveal { position: absolute; z-index: 5; bottom: 0; inset-inline: 0; margin-inline: auto; width: 120px; height: calc(max(var(--bottom), 10px) + 34px); }
+.reader .ctl { position: absolute; top: calc(var(--top) + 6px); inset-inline-start: 6px; z-index: 5; width: 44px; height: 44px; display: grid; place-items: center; color: var(--t); border-radius: 50%; }
+.reader .ctl:active { background: var(--hl); }
+.fallback { font-family: var(--quran); text-align: center; line-height: 2.1; font-size: clamp(1.1rem, 3.1cqh, 1.7rem); overflow: auto; }
+.pop { position: absolute; z-index: 30; width: min(364px, calc(100% - 20px)); padding: 14px; background: var(--sheet); --through: blur(26px) saturate(180%); color: var(--ink); border-radius: 30px; }
+.pop .head { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 10px; font-weight: 650; }
+.pop .range { display: flex; align-items: center; gap: 2px; }
+.pop .range button { width: 40px; height: 36px; display: grid; place-items: center; border-radius: 12px; background: var(--fill); }
+.pop .people { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -14px; padding: 2px 14px 12px; }
+.pop .people button, .pop .people a { flex: none; width: 66px; display: grid; justify-items: center; gap: 5px; font-size: 0.8rem; font-weight: 550; transition: transform 0.5s var(--spring); }
+.pop .people button:active { transform: scale(0.9); transition: transform 0.12s; }
+.pop .people span.name { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop .acts { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 0.5px solid var(--hair); padding-top: 10px; }
+.pop .acts button { display: grid; justify-items: center; gap: 5px; font-size: 0.78rem; font-weight: 550; padding: 8px 0; border-radius: 14px; }
+.pop .acts .lens { border-radius: 16px; background: var(--fill-2); }
+.spark { position: absolute; z-index: 70; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: #fff; box-shadow: 0 0 18px 7px var(--amber); pointer-events: none; top: 0; left: 0; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .leaf { overflow-y: auto; max-width: 760px; padding-bottom: 14px; }
+  .leaf .lines { flex: none; container-type: inline-size; }
+  .leaf .fit { --fs: calc(100cqw / 16.62); --lh: calc(var(--fs) * 1.95); }
+  .leaf .folio { position: static; padding-top: 12px; }
+  .reader[data-bars] .leaf { padding-bottom: calc(var(--bars) + 14px); }
+}

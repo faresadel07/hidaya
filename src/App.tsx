@@ -2,7 +2,10 @@ import { AnimatePresence, motion, useTransform } from 'motion/react'
 import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, type ComponentType } from 'react'
 import { Route, Routes, useLocation, useNavigate, useNavigationType, type Location } from 'react-router-dom'
 import { loadLayout, loadText } from './lib/quran'
+import { audio } from './lib/audio'
+import { keepStorage } from './lib/backup'
 import { keepFresh } from './lib/social'
+import { keepWhile } from './lib/update'
 import { useStore } from './lib/store'
 import { GiftSheet, Spark } from './ui/GiftSheet'
 import { steady } from './ui/calm'
@@ -40,6 +43,9 @@ const Settings = later(() => import('./screens/Settings'))
 const Install = later(() => import('./screens/Install'))
 const About = later(() => import('./screens/About'))
 const Lost = later(() => import('./screens/Lost'))
+
+// A new version waits for the recitation to end.
+keepWhile(() => audio.get().playing || audio.get().loading)
 
 const offsets = new Map<string, number>()
 
@@ -125,6 +131,8 @@ export default function App() {
     const t = window.setTimeout(() => {
       const quiet = () => {}
       for (const load of [...waiting, loadLayout, loadText]) load().catch(quiet)
+      // An installed app holds bookmarks and a khatma for years; the browser is asked not to clear them.
+      if (window.matchMedia('(display-mode: standalone)').matches) void keepStorage()
     }, 1500)
     return () => window.clearTimeout(t)
   }, [])

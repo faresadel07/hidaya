@@ -1,4 +1,8 @@
+import { useState } from 'react'
+import { num } from '../lib/format'
 import { EN, t } from '../lib/i18n'
+import { tell } from '../lib/island'
+import { lookForUpdate } from '../lib/update'
 import { Bar } from '../ui/bits'
 import { useMood } from '../ui/mood'
 
@@ -13,9 +17,27 @@ const SOURCES: { name: string; url: string; text: string }[] = [
         { name: t('الأذكار بالإنجليزية'), url: 'https://hadeethenc.com/en', text: t('من ترجمة الأحاديث في HadeethEnc.com، وما لم يرد فيها فمن حصن المسلم.') },
       ]
     : []),
-  { name: t('التلاوات'), url: 'https://everyayah.com', text: 'EveryAyah.com' },
+  { name: t('التلاوات'), url: 'https://everyayah.com', text: t('EveryAyah.com للآيات المنفردة، والمكتبة الصوتية mp3quran.net للسور الكاملة وتوقيت آياتها.') },
   { name: t('المدن'), url: 'https://www.geonames.org', text: t('GeoNames، رخصة CC BY 4.0') },
 ]
+
+/** The number and the day of the version on this phone, and a way to look for a newer one. */
+function Version() {
+  const [busy, setBusy] = useState(false)
+  const [, month, day] = __BUILT__.split('-').map(Number)
+  const look = async () => {
+    setBusy(true)
+    const r = await lookForUpdate()
+    setBusy(false)
+    tell({ title: r === 'latest' ? t('هذه أحدث نسخة') : r === 'new' ? t('يُنزَّل التحديث، وتُفتح النسخة الجديدة وحدها') : t('لا يوجد اتصال بالإنترنت') })
+  }
+  return (
+    <div style={{ display: 'grid', justifyItems: 'center', gap: 10, textAlign: 'center' }}>
+      <p className="muted num">{t('الإصدار {0}، {1}', num(__VERSION__), num(`${day}/${month}`))}</p>
+      <button className="chip glass" disabled={busy} onClick={() => void look()}>{busy ? t('يبحث عن تحديث') : t('ابحث عن تحديث')}</button>
+    </div>
+  )
+}
 
 export default function About() {
   useMood(null, 0.42)
@@ -40,7 +62,7 @@ export default function About() {
         </p>
         <p>ربّنا تقبّل منّا، إنّك أنت السميع العليم.</p>
       </div>
-      <p className="muted" style={{ textAlign: 'center' }}>{t('الإصدار ٢٫٠')}</p>
+      <Version />
     </div>
   )
 }

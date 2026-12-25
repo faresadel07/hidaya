@@ -53,10 +53,14 @@ const BY_COUNTRY: Record<string, MethodKey> = {
 }
 export const defaultMethod = (country: string): MethodKey => BY_COUNTRY[country] ?? 'mwl'
 
+export type Tune = Partial<Record<PrayerKey, number>>
+export const MAX_TUNE = 30
 export interface PrayerOptions {
   /** null follows the country of the chosen city. */
   method: MethodKey | null
   hanafi: boolean
+  /** Minutes added to the calculated times, to agree with the mosque nearby. */
+  tune?: Tune
 }
 export type DayTimes = Record<PrayerKey, Date>
 
@@ -70,7 +74,8 @@ export function timesOn(day: Date, place: Place, options: PrayerOptions): DayTim
   if (method === 'makkah' && hijri(day, 'UTC').month === 9) params.ishaInterval = 120
   // adhan reads the local calendar fields of the date it is given.
   const times = new PrayerTimes(at, new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()), params)
-  return { fajr: times.fajr, sunrise: times.sunrise, dhuhr: times.dhuhr, asr: times.asr, maghrib: times.maghrib, isha: times.isha }
+  const tuned = (key: PrayerKey) => new Date(times[key].getTime() + (options.tune?.[key] ?? 0) * 60_000)
+  return { fajr: tuned('fajr'), sunrise: tuned('sunrise'), dhuhr: tuned('dhuhr'), asr: tuned('asr'), maghrib: tuned('maghrib'), isha: tuned('isha') }
 }
 
 export interface PrayerState {

@@ -46,7 +46,9 @@ export function SkyView() {
     const paint = () => {
       const { alt, evening } = sky.get()
       const p = palette(alt, evening)
-      if (box.current) box.current.style.background = `linear-gradient(${css(p.top)}, ${css(p.mid)} 55%, ${css(p.low)} 88%, #0b1020)`
+      if (!box.current) return
+      box.current.style.setProperty('--day', String(Math.min(1, Math.max(0, (alt + 8) / 10))))
+      box.current.style.background = `linear-gradient(${css(p.top)}, ${css(p.mid)} 55%, ${css(p.low)} 88%, #0b1020)`
     }
     paint()
     return sky.subscribe(paint)

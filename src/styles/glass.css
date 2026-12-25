@@ -1,0 +1,68 @@
+/* ---------- glass ---------- */
+/* Glass belongs to the controls that float over the content: bars, round buttons and menus. It is almost without colour of its own
+   and lights up along two opposite corners. The proportions were measured on Safari's own bar on an iPhone. */
+.liquid, .round.glass, .chip.glass { position: relative; color: var(--ink); background: var(--tabs); -webkit-backdrop-filter: var(--through); backdrop-filter: var(--through); box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.4); }
+:is(.liquid, .round.glass, .chip.glass)::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(145deg, rgb(var(--rim) / var(--rim-high)), rgb(var(--rim) / var(--rim-low)) 34%, rgb(var(--rim) / var(--rim-low)) 66%, rgb(var(--rim) / var(--rim-high)));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* Cards are content. A plain tinted sheet reads better there and costs nothing while the page scrolls. */
+.glass {
+  position: relative; color: var(--ink); border-radius: 26px; corner-shape: squircle; background: var(--glass);
+  box-shadow: inset 0 0.5px 0 var(--edge-light), inset 0 0 0 0.5px var(--edge-line), 0 14px 34px -18px rgb(0 0 0 / 0.55);
+}
+@supports (corner-shape: squircle) { .glass { border-radius: 40px; } }
+.card { padding: 18px; display: block; width: 100%; }
+.press { transition: transform 0.5s var(--spring), background-color 0.2s; }
+.press:active { transform: scale(0.965); transition: transform 0.12s ease-out; }
+a.glass, button.glass { transition: transform 0.5s var(--spring); }
+a.glass:active, button.glass:active { transform: scale(0.972); transition: transform 0.12s ease-out; }
+@media (hover: hover) { .row:hover, .chip:hover, .btn.soft:hover { background-color: var(--fill-2); } }
+
+.round { width: 44px; height: 44px; border-radius: 50%; corner-shape: round; display: grid; place-items: center; flex: none; }
+button.round.glass, a.round.glass { border-radius: 50%; corner-shape: round; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 22px; border-radius: 25px; font-weight: 650; background: var(--solid); color: var(--on-solid); transition: transform 0.5s var(--spring), opacity 0.2s; }
+.btn:active { transform: scale(0.96); transition: transform 0.12s ease-out; }
+.btn.soft { background: var(--fill); color: var(--ink); }
+.btn.amber { background: var(--amber); color: #3a2400; }
+.btn.small { min-height: 40px; padding: 0 16px; font-size: 0.92rem; }
+.btn.danger { background: rgb(255 110 95 / 0.2); color: #ffc2ba; }
+.btn.block { width: 100%; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 18px; background: var(--fill); font-size: 0.9rem; font-weight: 550; white-space: nowrap; transition: transform 0.5s var(--spring), background-color 0.2s; }
+.chip.glass { background: var(--tabs); min-height: 44px; border-radius: 22px; corner-shape: round; }
+/* Chips that lie straight on the scene carry their own ground. */
+.page > [role='tablist'] .chip:not([aria-selected='true']), .page > .scroller .chip:not([aria-checked='true']), .page > [role='radiogroup'] .chip:not([aria-checked='true']), .session .chip { background: rgb(10 18 44 / 0.46); color: #fff; }
+.chip:active { transform: scale(0.95); transition: transform 0.12s ease-out; }
+.chip[aria-pressed='true'], .chip[aria-selected='true'], .chip[aria-checked='true'] { background: var(--solid); color: var(--on-solid); }
+.scroller { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding: 2px var(--gutter); scroll-padding-inline: var(--gutter); }
+.scroller::-webkit-scrollbar { display: none; }
+.scroller > * { flex: none; }
+
+/* ---------- lists ---------- */
+.list { overflow: hidden; padding-block: 4px; }
+.row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 10px 18px; position: relative; transition: background-color 0.2s; }
+.row:active { background: var(--fill); }
+.row + .row::before, li + li > .row::before { content: ''; position: absolute; top: 0; inset-inline: 18px; height: 0.5px; background: var(--hair); }
+.row .grow { flex: 1; min-width: 0; }
+.row .grow b { display: block; font-weight: 600; }
+.row .grow span { display: block; font-size: 0.88rem; color: var(--ink-2); }
+.row .end { color: var(--ink-2); display: flex; align-items: center; gap: 6px; font-size: 0.94rem; }
+.tile { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--fill); font-weight: 650; font-size: 0.95rem; flex: none; }
+.switch { width: 52px; height: 32px; border-radius: 16px; background: var(--switch); padding: 3px; flex: none; transition: background-color 0.25s; }
+.switch i { display: block; width: 26px; height: 26px; border-radius: 13px; background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1), width 0.25s cubic-bezier(0.32, 0.72, 0, 1); }
+[aria-checked='true'] > .switch, .switch[aria-checked='true'] { background: #41c983; }
+[aria-checked='true'] > .switch i { transform: translateX(-20px); }
+[dir='ltr'] [aria-checked='true'] > .switch i { transform: translateX(20px); }
+.row:active > .switch i { width: 32px; }
+[aria-checked='true']:active > .switch i { transform: translateX(-14px); }
+[dir='ltr'] [aria-checked='true']:active > .switch i { transform: translateX(14px); }
+.field { width: 100%; min-height: 52px; border-radius: 17px; border: 0; background: var(--fill); padding: 0 18px; font-size: 1.05rem; color: var(--ink); }
+.search { border-radius: 17px; }
+@supports (corner-shape: squircle) { .search { border-radius: 24px; } }
+.field::placeholder { color: var(--ink-3); }
+.field:focus-visible { outline: 2px solid rgb(255 255 255 / 0.7); outline-offset: 0; }
+.error { color: var(--bad); font-size: 0.93rem; }
+.muted { color: var(--ink-2); font-size: 0.92rem; }
+.empty { text-align: center; padding: 34px 20px; color: var(--ink-2); display: grid; gap: 14px; justify-items: center; }
+.stack { display: grid; gap: 12px; }

@@ -68,6 +68,9 @@ export const loadText = () => load<string[]>('/data/quran.json')
 export const loadEnglish = async (surah: number) => (await load<string[]>(`/data/en/quran/${surah}.json`)).map((a) => a.replace(/\[\d+\]/g, ''))
 export const loadTafsir = (surah: number) => load<string[]>(`/data/tafsir/${surah}.json`)
 
+/** When each ayah begins in the recording of its surah, in milliseconds, surah by surah; null where the source has no sound times. From mp3quran.net. */
+export const loadTiming = (recording: string) => load<(number[] | null)[]>(`/data/timing/${recording.replace('/', '-')}.json`)
+
 export interface Dhikr {
   id: string
   repeat: number

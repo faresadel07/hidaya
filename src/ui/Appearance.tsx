@@ -36,6 +36,7 @@ function speak(lang: Lang) {
 
 export function Appearance() {
   const s = useStore(settings)
+  const turns = s.mode === 'auto' || s.mode === 'light'
   return (
     <>
       <div className="glass card stack">
@@ -48,11 +49,11 @@ export function Appearance() {
           ))}
         </Glide>
         <p className="muted" style={{ textAlign: 'center' }}>{HINTS[s.mode]}</p>
-        {(s.mode === 'comfort' || (s.mode === 'auto' && s.comfortAtNight)) && <Slide label={t('قوة الدفء')} value={s.warmth} onChange={(warmth) => change({ warmth })} />}
+        {(s.mode === 'comfort' || (turns && s.comfortAtNight)) && <Slide label={t('قوة الدفء')} value={s.warmth} onChange={(warmth) => change({ warmth })} />}
         <Slide label={t('تعتيم إضافي')} value={s.dim} onChange={(dim) => change({ dim })} />
       </div>
       <div className="glass list">
-        {s.mode === 'auto' && <Toggle label={t('راحة العين ليلا')} hint={t('من العشاء إلى الفجر، تلقائيا')} on={s.comfortAtNight} onChange={(comfortAtNight) => change({ comfortAtNight })} />}
+        {turns && <Toggle label={t('راحة العين ليلا')} hint={t('من العشاء إلى الفجر، تلقائيا')} on={s.comfortAtNight} onChange={(comfortAtNight) => change({ comfortAtNight })} />}
         <div className="row">
           <span className="grow"><b>{t('اللغة')}</b></span>
           <Glide className="segmented" role="radiogroup" label={t('اللغة')} style={{ width: 190 }} index={EN ? 1 : 0}>

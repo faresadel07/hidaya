@@ -1,10 +1,10 @@
 import { cityName, t } from '../lib/i18n'
-import { CalendarPlus, Check, ChevronLeft, ChevronRight, MapPin } from 'lucide-react'
+import { CalendarPlus, Check, ChevronLeft, ChevronRight, MapPin, Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { clock, countdown, num, shortDate, weekday } from '../lib/format'
+import { clock, clockText, countdown, num, shortDate, weekday } from '../lib/format'
 import { civilNoon, hijri, hijriText } from '../lib/hijri'
 import { tell } from '../lib/island'
-import { defaultMethod, KEYS, METHODS, PRAYER_NAMES, prayerCalendar, prayerState, timesOn, type MethodKey } from '../lib/prayer'
+import { defaultMethod, KEYS, MAX_TUNE, METHODS, PRAYER_NAMES, prayerCalendar, prayerState, timesOn, type MethodKey, type PrayerKey } from '../lib/prayer'
 import { shareFile } from '../lib/share'
 import { change, settings } from '../lib/state'
 import { useStore } from '../lib/store'
@@ -21,6 +21,13 @@ export default function Prayer() {
   const [shift, setShift] = useState(0)
   const [picking, setPicking] = useState(false)
   const [methods, setMethods] = useState(false)
+  const [tuning, setTuning] = useState(false)
+  const tuned = KEYS.some((k) => s.tune[k])
+  const nudge = (k: PrayerKey, by: number) => {
+    const n = Math.min(MAX_TUNE, Math.max(-MAX_TUNE, (s.tune[k] ?? 0) + by))
+    const { [k]: _, ...others } = s.tune
+    change({ tune: n ? { ...others, [k]: n } : others })
+  }
   const { next } = prayerState(now, s.place, s)
   const day = new Date(civilNoon(now, s.place.tz).getTime() + shift * 86_400_000)
   const times = timesOn(day, s.place, s)
@@ -66,8 +73,28 @@ export default function Prayer() {
       <div className="glass list">
         <button className="row" onClick={() => setMethods(true)}><span className="grow"><b>{t('طريقة الحساب')}</b><span>{t(METHODS[method].name)}</span></span><Chevron /></button>
         <Toggle label={t('العصر على المذهب الحنفي')} on={s.hanafi} onChange={(v) => change({ hanafi: v })} />
+        <button className="row" onClick={() => setTuning(true)}><span className="grow"><b>{t('ضبط المواقيت بالدقائق')}</b><span>{tuned ? t('مضبوطة على ما اخترت') : t('لتوافق أذان مسجدك')}</span></span><Chevron /></button>
       </div>
       <p className="muted">{t('المواقيت محسوبة فلكيا على جهازك. إن اختلفت دقيقة أو اثنتين عن أذان مسجدك فالمعتمد أذان بلدك.')}</p>
+      <Sheet open={tuning} onClose={() => setTuning(false)} title={t('ضبط المواقيت بالدقائق')}>
+        <p className="muted">{t('قدّم الوقت أو أخّره حتى يوافق أذان مسجدك. يسري على التطبيق كله وعلى التقويم.')}</p>
+        <ul className="list">
+          {KEYS.map((k) => {
+            const n = s.tune[k] ?? 0
+            return (
+              <li key={k} className="row">
+                <span className="grow"><b>{t(PRAYER_NAMES[k])}</b><span className="num">{clockText(times[k], s.place.tz)}</span></span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <button className="round" style={{ background: 'var(--fill)' }} disabled={n <= -MAX_TUNE} onClick={() => nudge(k, -1)} aria-label={t('{0}: دقيقة أبكر', t(PRAYER_NAMES[k]))}><Minus size={18} /></button>
+                  <span className="num" dir="ltr" aria-live="polite" style={{ minWidth: 38, textAlign: 'center', fontWeight: 600 }}>{n > 0 ? '+' : n < 0 ? '−' : ''}{num(Math.abs(n))}</span>
+                  <button className="round" style={{ background: 'var(--fill)' }} disabled={n >= MAX_TUNE} onClick={() => nudge(k, 1)} aria-label={t('{0}: دقيقة أبعد', t(PRAYER_NAMES[k]))}><Plus size={18} /></button>
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+        {tuned && <button className="btn soft block" onClick={() => change({ tune: {} })}>{t('إلغاء الضبط')}</button>}
+      </Sheet>
       <PlaceSheet open={picking} onClose={() => setPicking(false)} />
       <Sheet open={methods} onClose={() => setMethods(false)} title={t('طريقة الحساب')}>
         <ul className="list" role="radiogroup" aria-label={t('طريقة الحساب')}>

@@ -14,6 +14,8 @@ import { Avatar, Bar, Chevron, Toggle } from '../ui/bits'
 import { useNow } from '../ui/hooks'
 import { Appearance } from '../ui/Appearance'
 import { PlaceSheet } from '../ui/PlaceSheet'
+import { BackupRows } from '../ui/Backup'
+import { OfflineRow } from '../ui/Offline'
 import { PaperPicker } from '../ui/ReaderSheet'
 import { ReciterRow } from '../ui/Reciters'
 import { Sheet } from '../ui/Sheet'
@@ -109,6 +111,7 @@ export default function Settings() {
       <div className="glass list">
         <Toggle label={t('ألوان التجويد')} on={s.tajweed} onChange={(v) => change({ tajweed: v })} />
         <ReciterRow />
+        <OfflineRow />
         <div className="row">
           <span className="grow"><b>{t('حجم خط الأذكار')}</b><span className="dhikr" style={{ fontSize: s.dhikrSize, color: 'var(--ink)', lineHeight: 1.8 }}>سُبْحَانَ اللَّهِ وَبِحَمْدِهِ</span></span>
           <span style={{ display: 'flex', gap: 6 }}>
@@ -118,6 +121,8 @@ export default function Settings() {
         </div>
       </div>
       <Account />
+      <h2 className="section">{t('بياناتك')}</h2>
+      <BackupRows />
       <h2 className="section">{t('التطبيق')}</h2>
       <div className="glass list">
         <Toggle label={t('المشهد المتحرك')} hint={t('أوقفه لتوفير البطارية')} on={s.livingSky} onChange={(v) => change({ livingSky: v })} />
