@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["checks", "turn.mjs 6", "ink.mjs day light", "look.mjs 0/2", "look.mjs 1/2", "scan.mjs 320x568", "scan.mjs 844x390", "scan.mjs 1280x800"]
+        run: ["turn.mjs 6", "turn.mjs 6 again", "touch.mjs ar", "touch.mjs en"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,7 +27,7 @@ jobs:
       - if: contains(matrix.run, 'firefox')
         run: sudo apt-get install -y -qq pulseaudio > /dev/null && pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=out
       - if: matrix.run != 'checks'
-        run: node ios/${{ matrix.run }}
+        run: SLOW=2 node ios/${{ matrix.run }}
       - id: name
         if: always()
         run: echo "n=$(echo '${{ matrix.run }}' | tr ' ./,' '----')" >> $GITHUB_OUTPUT

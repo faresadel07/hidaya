@@ -45,7 +45,8 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { height: 100%; background: #2f6fb8; color: var(--ink); font: 100%/1.55 var(--ui); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: dark; }
+/* The browser takes this rule from the root alone; without it a quick sideways swipe leaves the page for the one before. */
+html { overscroll-behavior: none; height: 100%; background: #2f6fb8; color: var(--ink); font: 100%/1.55 var(--ui); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: dark; }
 body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-font-smoothing: antialiased; }
 #root { position: fixed; inset: 0; isolation: isolate; }
 /* Opened from the Home Screen, iOS makes the view one status bar too short and leaves a band under it. It gives the
