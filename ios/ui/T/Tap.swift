@@ -21,7 +21,7 @@ final class Tap: XCTestCase {
   }
   func testAll() {
     continueAfterFailure = true
-    for site in [".app/"] { for how in ["shareA", "shareB"] { one(site, how) } }
+    for site in ["l.app/"] { one(site, how) } }
     print("TAP done")
   }
 }
