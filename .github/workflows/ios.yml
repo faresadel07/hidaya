@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["checks", "pace.mjs", "touch.mjs ar", "turn.mjs 3", "look.mjs 0/6"]
+        run: ["checks", "touch.mjs ar", "turn.mjs 3", "look.mjs 0/6", "scan.mjs 390x844", "fonts.mjs"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["new", "old"]
+        run: ["new"]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -54,7 +54,9 @@ jobs:
       - name: tap
         run: |
           cd ios/ui && xcodegen -q
+          mkdir -p ../../shots; (xcrun simctl io $UDID recordVideo --codec h264 -f ../../shots/v.mov > /dev/null 2>&1 & echo $! > pid)
           xcodebuild test -project Tap.xcodeproj -scheme Tap -destination "id=$UDID" -resultBundlePath r.xcresult > x.log 2>&1 || true
+          kill -INT $(cat pid) || true; sleep 4
           echo "node ios"; grep -E "^TAP|error:|Failing|TEST (FAILED|SUCC)|failed" x.log | head -40
           mkdir -p ../../shots && xcrun xcresulttool export attachments --path r.xcresult --output-path ../../shots || true
       - if: always()

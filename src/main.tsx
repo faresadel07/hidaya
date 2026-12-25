@@ -19,6 +19,13 @@ dropOldStorage()
 registerSW({ immediate: true })
 document.documentElement.dataset.mode = settings.get().mode
 
+// The names of the surahs are drawn by their font from codes. Until it is here the codes stay out of sight.
+const showNames = () => {
+  if ([...document.fonts].some((f) => f.family.replace(/["']/g, '') === 'Surah' && f.status === 'loaded')) document.documentElement.dataset.names = ''
+}
+document.fonts.addEventListener('loadingdone', showNames)
+document.fonts.load("40px 'Surah'", '001surah').then(showNames, () => {})
+
 // The screens are read after the language is known, so their fixed labels are already in it.
 await loadLanguage(settings.get().lang).catch((e: unknown) => console.warn('language:', e))
 const [{ default: App }, { Boundary }] = await Promise.all([import('./App'), import('./ui/Boundary')])
