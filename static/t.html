@@ -1,4 +1,0 @@
-<!doctype html><meta charset=utf8><meta name=viewport content="width=device-width"><button id=b style="position:fixed;inset:0;width:100%;height:100%;font-size:60px">go</button><script>
-const o=location.origin,V=[['prog800',[{src:o+'/art/114.jpg',sizes:'800x800',type:'image/jpeg'}]],['png512',[{src:o+'/t-512.png',sizes:'512x512',type:'image/png'}]],['base800',[{src:o+'/t-base.jpg',sizes:'800x800',type:'image/jpeg'}]],['nosize',[{src:o+'/art/114.jpg'}]],['icon',[{src:o+'/icon-512.png',sizes:'512x512',type:'image/png'}]]]
-b.onclick=()=>{const a=new Audio('/tone.wav');a.loop=true;window.a=a;let k=0;const f=()=>{const [n,artwork]=V[k++%V.length];navigator.mediaSession.metadata=new MediaMetadata({title:n,artist:'x',artwork})};a.play();a.onplaying=()=>{if(!k){f();setInterval(f,20000)}};b.textContent='on'}
-</script>

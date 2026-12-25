@@ -1,13 +1,13 @@
 import { DIR, t } from '../lib/i18n'
-import { Check, ChevronLeft, ChevronRight, Heart, Info, RotateCcw, Send, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Heart, Info, RotateCcw, Send, Undo2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { dayIn } from '../../shared/streak'
 import { ayat } from '../lib/content'
 import { count, num } from '../lib/format'
 import { hadithUrl, loadAdhkar, type Dhikr, type DhikrSet } from '../lib/quran'
-import { buzz, doneCount, favourites, progress, setCount, settings, toggleFavourite } from '../lib/state'
+import { buzz, change, doneCount, favourites, progress, setCount, settings, toggleFavourite } from '../lib/state'
 import { useStore } from '../lib/store'
 import { Lantern, Ring } from '../ui/bits'
 import { useBack } from '../ui/nav'
@@ -15,6 +15,7 @@ import { openGift } from '../ui/give'
 import { useData, useNow } from '../ui/hooks'
 import { Sheet } from '../ui/Sheet'
 import { useMood } from '../ui/mood'
+import { useTapAnywhere } from '../ui/tapAnywhere'
 
 const LIGHT: Record<string, { alt: number; evening: boolean }> = {
   morning: { alt: 3, evening: false },
@@ -38,7 +39,7 @@ function Player({ set }: { set: DhikrSet }) {
   const [query, setQuery] = useSearchParams()
   const navigate = useNavigate()
   const leave = useBack('/adhkar')
-  const { place, dhikrSize } = useStore(settings)
+  const { place, dhikrSize, tapTried } = useStore(settings)
   const day = dayIn(place.tz, useNow(60_000))
   const done = useStore(progress)
   const saved = useStore(favourites)
@@ -55,23 +56,34 @@ function Player({ set }: { set: DhikrSet }) {
   const [dir, setDir] = useState(1)
   const [source, setSource] = useState(false)
   const timer = useRef(0)
+  const act = useRef(() => {})
+  const { area, click, pause, resting } = useTapAnywhere(() => act.current())
   useEffect(() => () => window.clearTimeout(timer.current), [])
   useMood(LIGHT[set.id] ?? null, 0.42)
 
   const end = i >= n
   const go = (to: number) => {
     window.clearTimeout(timer.current)
+    if (to >= n) pause()
     setDir(to > i ? 1 : -1)
     setI(Math.max(0, Math.min(n, to)))
     if (query.has('at')) setQuery({}, { replace: true })
   }
   const d = end ? null : set.items[i]
   const have = d ? doneOf(d) : 0
+  const undo = () => {
+    if (!d || have === 0) return
+    window.clearTimeout(timer.current)
+    setCount(day, set.id, d.id, have - 1)
+    buzz()
+  }
   const tap = () => {
     if (!d) return
+    if (!tapTried) change({ tapTried: true })
     if (!counted || have >= d.repeat) return go(i + 1)
     setCount(day, set.id, d.id, have + 1)
     if (have + 1 >= d.repeat) {
+      pause()
       buzz([12, 50, 20])
       timer.current = window.setTimeout(() => {
         setDir(1)
@@ -80,7 +92,8 @@ function Player({ set }: { set: DhikrSet }) {
     } else buzz()
   }
   const key = useRef({ tap, go, i, leave, source })
-  useEffect(() => {
+  useLayoutEffect(() => {
+    act.current = tap
     key.current = { tap, go, i, leave, source }
   })
   useEffect(() => {
@@ -102,7 +115,16 @@ function Player({ set }: { set: DhikrSet }) {
   const ref = d ? `d:${set.id}/${d.id}` : `s:${set.id}`
   const liked = saved.includes(ref)
   return (
-    <div className="session">
+    <div
+      className="session"
+      {...area}
+      onClickCapture={(e) => {
+        // A run of taps that goes on past the last dhikr must not press what appears under the finger.
+        if (!end || !resting()) return
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+    >
       <div className="segments" role="progressbar" aria-label={set.title} aria-valuemin={0} aria-valuemax={n} aria-valuenow={Math.min(i, n)}>
         {set.items.map((x, k) => {
           const v = counted ? doneOf(x) / x.repeat : k <= i ? 1 : 0
@@ -163,10 +185,11 @@ function Player({ set }: { set: DhikrSet }) {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
             <button className="chip" onClick={() => setSource(true)}><Info size={16} /> <span className="clip">{d.takhrij.replace(/^(رواه|Narrated by) /, '').split(/[،,]/)[0]}</span></button>
             <button className="chip" onClick={() => openGift(ref)}><Send size={15} className="flip" />{t(' إرسال')}</button>
+            {counted && <button className="chip" style={{ visibility: have > 0 ? undefined : 'hidden' }} onClick={undo} aria-label={t('تراجع')}><Undo2 size={17} /></button>}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
             <button className="round" onClick={() => go(i - 1)} disabled={i === 0} aria-label={t('السابق')}><ChevronRight size={26} /></button>
-            <button className="counter press" onClick={tap} aria-label={counted ? t('{0} من {1}. اضغط للعد', num(have), num(d.repeat)) : t('التالي')}>
+            <button className="counter press" data-tap onClick={click} aria-label={counted ? t('{0} من {1}. اضغط للعد', num(have), num(d.repeat)) : t('التالي')}>
               <Ring value={counted ? have / d.repeat : (i + 1) / n} size={132} width={6} color="var(--amber)" />
               <span className="glass" style={{ display: 'grid', placeItems: 'center' }}>
                 {!counted ? <ChevronLeft size={38} /> : have >= d.repeat ? <Check size={42} /> : <b className="num" aria-hidden>{num(d.repeat - have)}</b>}
@@ -174,7 +197,7 @@ function Player({ set }: { set: DhikrSet }) {
             </button>
             <button className="round" onClick={() => go(i + 1)} aria-label={t('التالي')}><ChevronLeft size={26} /></button>
           </div>
-          <span className="muted num" aria-live="polite">{counted ? (d.repeat === 1 ? t('مرة واحدة') : count(d.repeat, 'مرة', 'مرتان', 'مرات', 'مرة')) : t('{0} من {1}', num(i + 1), num(n))}</span>
+          <span className="muted num" aria-live="polite">{!tapTried ? (counted ? t('المس أي مكان في الشاشة للعد') : t('المس أي مكان للدعاء التالي')) : counted ? (d.repeat === 1 ? t('مرة واحدة') : count(d.repeat, 'مرة', 'مرتان', 'مرات', 'مرة')) : t('{0} من {1}', num(i + 1), num(n))}</span>
         </div>
       )}
       <Sheet open={source && !!d} onClose={() => setSource(false)} title={t('المصدر')}>

@@ -37,6 +37,8 @@ export interface Settings extends PrayerOptions {
   lang: Lang
   /** The sky on the first screen has been moved once, so its hint can go. */
   skyTried: boolean
+  /** A dhikr has been counted once, so the hint about tapping anywhere can go. */
+  tapTried: boolean
   /** Marks settings saved since the light look became the first one. */
   edition: number
 }
@@ -76,6 +78,7 @@ const FIRST: Settings = {
   dim: 0,
   lang: 'ar',
   skyTried: false,
+  tapTried: false,
   edition: 2,
 }
 const SOUND: Record<keyof Settings, (v: unknown) => boolean> = {
@@ -99,6 +102,7 @@ const SOUND: Record<keyof Settings, (v: unknown) => boolean> = {
   dim: isShare,
   lang: (v) => v === 'ar' || v === 'en',
   skyTried: isYesNo,
+  tapTried: isYesNo,
   edition: (v) => typeof v === 'number',
 }
 const FIELDS = Object.keys(FIRST) as (keyof Settings)[]

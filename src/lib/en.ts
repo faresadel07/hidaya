@@ -216,6 +216,8 @@ const words: Record<string, string> = {
   '{0} من {1}. اضغط للعد': '{0} of {1}. Tap to count',
   'التالي': 'Next',
   'مرة واحدة': 'Once',
+  'المس أي مكان في الشاشة للعد': 'Tap anywhere on the screen to count',
+  'المس أي مكان للدعاء التالي': 'Tap anywhere for the next dua',
   'المصدر': 'Source',
   'الدرجة: {0}': 'Grading: {0}',
   'الشرح في موسوعة الأحاديث النبوية': 'The explanation on HadeethEnc.com',

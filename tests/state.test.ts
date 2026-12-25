@@ -23,7 +23,7 @@ test('one damaged setting does not cost the others', async () => {
 })
 
 test('settings of earlier versions keep every choice', async () => {
-  const old = { place: { name: 'إربد', country: 'JO', lat: 32.55, lng: 35.85, tz: 'Asia/Amman', decl: 5 }, placeChosen: true, method: 'mwl', hanafi: true, hijriShift: -1, paper: 'sepia', tajweed: false, reciter: 'Alafasy_128kbps', dhikrSize: 30, haptics: false, livingSky: false, mode: 'night', comfortAtNight: true, warmth: 0.3, dim: 0.1, lang: 'en', skyTried: true, edition: 2 }
+  const old = { place: { name: 'إربد', country: 'JO', lat: 32.55, lng: 35.85, tz: 'Asia/Amman', decl: 5 }, placeChosen: true, method: 'mwl', hanafi: true, hijriShift: -1, paper: 'sepia', tajweed: false, reciter: 'Alafasy_128kbps', dhikrSize: 30, haptics: false, livingSky: false, mode: 'night', comfortAtNight: true, warmth: 0.3, dim: 0.1, lang: 'en', skyTried: true, tapTried: true, edition: 2 }
   kept.set('hidaya2:settings', JSON.stringify(old))
   const { settings } = await fresh()
   expect(settings.get()).toEqual({ ...old, tune: {}, each: 1, rate: 1 })
