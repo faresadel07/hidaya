@@ -14,6 +14,7 @@ for (const [lang, w, h, look] of [['ar', 390, 844, 'light'], ['en', 320, 568, 'd
   const press = (l) => (kind === 'firefox' ? l.click() : l.tap()); const n = () => cards.count(); const all = await kept()
   ok('five saved', await n() === 5, all); await rm.first().scrollIntoViewIfNeeded(); await p.screenshot({ path: `shots/${kind}-${lang}-list.png` })
   ok('the way out reads like the words above it', await rm.first().evaluate((e) => getComputedStyle(e).color === getComputedStyle(e.previousElementSibling).color), look)
+  ok('no update is told to a new visitor', !/نسخة|version/.test(await p.locator('.island').innerText().catch(() => '')))
   ok('target 44', await rm.first().evaluate((e) => e.getBoundingClientRect().height >= 44)); ok('clear of the text', await p.evaluate(() => [...document.querySelectorAll('.kept > li')].every((l) => l.querySelector('.card').lastElementChild.getBoundingClientRect().bottom <= l.querySelector('.chip').getBoundingClientRect().top)))
   await press(rm.nth(1)); await wait(120); await p.screenshot({ path: `shots/${kind}-${lang}-going.png` }); await wait(900); ok('one goes', await n() === 4); await p.screenshot({ path: `shots/${kind}-${lang}-gone.png` })
   await press(p.getByRole('button', { name: /^(تراجع|Undo)$/ })); await wait(900); ok('undo puts it back in its place', await n() === 5 && await kept() === all, await kept()); ok('still on the page', p.url().endsWith('/saved'))

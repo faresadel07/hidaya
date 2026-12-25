@@ -8,9 +8,11 @@ const c = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'a
 let p = await c.newPage(); const ver = async () => { const n = await c.newPage(); await n.goto(B + '/about'); await wait(1500); const t = await n.innerText('body'); await n.close(); return /الإصدار ([٠-٩.]+)/.exec(t)?.[1] ?? 'old' }
 await p.goto(B + '/'); await wait(5000); await p.reload(); await wait(2500); ok('old version in place', (await ver()) === 'old')
 dir = 'dist'; await p.close(); p = await c.newPage(); let loads = 0; p.on('load', () => loads++); await p.goto(B + '/'); await wait(12000)
-ok('old becomes new by itself', (await ver()) === '٢.٧.٠', await ver()); ok('no endless reloading', loads <= 3, loads); ok('settings kept', (await p.evaluate(() => localStorage.getItem('hidaya2:settings'))).includes('Husary'))
-await p.reload(); await wait(3000); await p.goto(B + '/mushaf/50'); await wait(3000); await p.mouse.click(200, 300); await wait(6000); await p.keyboard.press('Escape'); dir = 'd-next'; loads = 0
-await p.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update())); await wait(7000)
+ok('old becomes new by itself', (await ver()) === '٢.٧.٣', await ver()); ok('no endless reloading', loads <= 3, loads); ok('settings kept', (await p.evaluate(() => localStorage.getItem('hidaya2:settings'))).includes('Husary'))
+await p.reload(); await wait(3000); await p.goto(B + '/mushaf/50'); await wait(3000); await p.evaluate(() => localStorage.setItem('hidaya2:bookmarks', JSON.stringify([1, 5, 9, 20, 40, 60].map((id, i) => ({ id, at: 9 - i }))))); await p.goto(B + '/saved'); await wait(2500); await p.mouse.click(200, 85); dir = 'd-next'; loads = 0
+await p.evaluate(() => void navigator.serviceWorker.getRegistration().then((r) => r.update())); let covered = 0
+for (let i = 0; i < 5; i++) { await p.getByRole('button', { name: 'إزالة من المحفوظات' }).first().click(); await wait(500); for (let j = 0; j < 7; j++) { if (!(await p.locator('.island').innerText()).includes('تراجع')) covered++; await wait(200) } }
+ok('the undo is never covered', covered === 0, covered); await p.getByRole('button', { name: 'حدّث' }).waitFor({ timeout: 25000 })
 ok('reading is not interrupted', loads === 0, loads); const n = p.locator('.island'); console.log('  notice', (await n.innerText().catch(() => 'none')).replace(/\n/g, ' ')); await p.screenshot({ path: 'shots/notice.png' })
 await p.getByRole('button', { name: 'حدّث' }).click().catch((e) => ok('update button', false, e.message.split('\n')[0])); await wait(5000); ok('updates on tap', loads === 1 && (await ver()) === '٢.٨.٠', loads + ' ' + (await ver())); ok('same page', p.url().endsWith('/mushaf/50'), p.url())
 process.exit()
