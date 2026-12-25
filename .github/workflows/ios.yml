@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["checks", "new.mjs chromium audio", "new.mjs webkit audio", "new.mjs firefox audio"]
+        run: ["livepage.mjs", "kept.mjs chromium", "kept.mjs webkit", "kept.mjs firefox", "count.mjs webkit", "new.mjs webkit audio"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,7 +31,7 @@ jobs:
       - if: contains(matrix.run, 'firefox')
         run: sudo apt-get install -y -qq pulseaudio > /dev/null && pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=out
       - if: matrix.run != 'checks'
-        run: SLOW=2 node ios/${{ matrix.run }}
+        run: BASE=https://hidaya-pearl.vercel.app SLOW=2 node ios/${{ matrix.run }}
       - id: name
         if: always()
         run: echo "n=$(echo '${{ matrix.run }}' | tr ' ./,' '----')" >> $GITHUB_OUTPUT
