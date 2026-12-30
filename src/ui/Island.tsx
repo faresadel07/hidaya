@@ -10,7 +10,7 @@ import { PRAYER_NAMES, prayerState } from '../lib/prayer'
 import { pageOf, placeOf, surahName, surahTitle } from '../lib/quran'
 import { reciterName } from '../lib/reciters'
 import { settings } from '../lib/state'
-import { useStore } from '../lib/store'
+import { useSelect, useStore } from '../lib/store'
 import { useNow } from './hooks'
 
 const SPRING = { type: 'spring', bounce: 0.22, duration: 0.52 } as const
@@ -20,6 +20,22 @@ function Wave({ on }: { on: boolean }) {
     <span className={on ? 'wave on' : 'wave'} aria-hidden>
       <i /><i /><i /><i />
     </span>
+  )
+}
+
+/** Seconds left. They turn here alone: anything larger that is drawn every second holds back a screen on its way in. */
+function Left({ to }: { to: Date }) {
+  return <>{countdown(Math.max(0, to.getTime() - useNow(1000).getTime()))}</>
+}
+
+/** Where the recitation is, several times a second, so it is drawn apart from the capsule around it. */
+function Place() {
+  const { surah, at, length } = useStore(audio)
+  if (surah && length > 0) return <Seek at={at} length={length} />
+  return (
+    <div className="track">
+      <i style={{ transform: `scaleX(${at})` }} />
+    </div>
   )
 }
 
@@ -63,15 +79,20 @@ function Seek({ at, length }: { at: number; length: number }) {
 /** The capsule at the top of the app: messages first, then the recitation, then a prayer that is about to begin. */
 export function Island() {
   const note = useStore(notice)
-  const a = useStore(audio)
+  const id = useSelect(audio, (a) => a.id)
+  const error = useSelect(audio, (a) => a.error)
+  const sounding = useSelect(audio, (a) => a.playing)
+  const heard = useSelect(audio, (a) => a.playing && !a.loading)
+  const repeat = useSelect(audio, (a) => a.repeat)
+  const turn = useSelect(audio, (a) => a.turn)
   const s = useStore(settings)
-  const now = useNow(1000)
+  const now = useNow(10_000)
   const rest = useStore(sleep)
   const [wide, setWide] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
 
-  const playing = a.id !== null
+  const playing = id !== null
   if (!playing && wide) setWide(false)
   useEffect(() => {
     if (!wide) return
@@ -88,7 +109,7 @@ export function Island() {
   const { next } = prayerState(now, s.place, s)
   const soon = s.placeChosen && next.at.getTime() - now.getTime() < 15 * 60_000
   const view = note ? 'note' : playing ? (wide ? 'full' : 'audio') : soon ? 'prayer' : null
-  const at = a.id === null ? null : placeOf(a.id)
+  const at = id === null ? null : placeOf(id)
   // Headings that would sit under the capsule step aside while it stays.
   const resting = view === 'audio' || view === 'prayer'
   useEffect(() => {
@@ -139,35 +160,35 @@ export function Island() {
                 )}
                 {view === 'audio' && at && (
                   <button className="compact" onClick={() => setWide(true)} aria-label={t('التلاوة: {0}، الآية {1}. افتح أزرار التحكم', surahTitle(at.surah), num(at.ayah))}>
-                    {a.error ? <TriangleAlert size={17} color="var(--bad)" /> : <Wave on={a.playing && !a.loading} />}
-                    <span>{a.error ? t('تعذّر تشغيل التلاوة') : `${surahName(at.surah)} ${num(at.ayah)}`}</span>
+                    {error ? <TriangleAlert size={17} color="var(--bad)" /> : <Wave on={heard} />}
+                    <span>{error ? t('تعذّر تشغيل التلاوة') : `${surahName(at.surah)} ${num(at.ayah)}`}</span>
                   </button>
                 )}
                 {view === 'prayer' && (
                   <button className="compact" onClick={() => navigate('/prayer')}>
                     <span>{t(PRAYER_NAMES[next.key])}</span>
                     <span className="num" style={{ color: 'var(--amber)' }} title={clockText(next.at, s.place.tz)}>
-                      {countdown(next.at.getTime() - now.getTime())}
+                      <Left to={next.at} />
                     </span>
                   </button>
                 )}
-                {view === 'full' && at && a.id !== null && (
+                {view === 'full' && at && id !== null && (
                   <div className="full">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                       <button
                         style={{ flex: 1, minWidth: 0 }}
                         onClick={() => {
                           setWide(false)
-                          navigate(`/mushaf/${pageOf(a.id ?? 1)}`)
+                          navigate(`/mushaf/${pageOf(id)}`)
                         }}
                       >
                         <b style={{ display: 'block', fontSize: '1.08rem' }}>
                           {t('{0}، {1}', surahTitle(at.surah), num(at.ayah))}
                         </b>
-                        {!a.error && s.each > 1 && <small className="num" style={{ opacity: 0.75 }}>{t('المرة {0} من {1}', num(a.turn), num(s.each))}</small>}
-                        {a.error && <small style={{ color: 'var(--bad)' }}>{t('تحقق من الاتصال ثم اضغط تشغيل')}</small>}
+                        {!error && s.each > 1 && <small className="num" style={{ opacity: 0.75 }}>{t('المرة {0} من {1}', num(turn), num(s.each))}</small>}
+                        {error && <small style={{ color: 'var(--bad)' }}>{t('تحقق من الاتصال ثم اضغط تشغيل')}</small>}
                       </button>
-                      <Wave on={a.playing && !a.loading} />
+                      <Wave on={heard} />
                     </div>
                     <div className="choices-row">
                     <button
@@ -188,22 +209,16 @@ export function Island() {
                       </button>
                     )}
                     </div>
-                    {a.surah && a.length > 0 ? (
-                      <Seek at={a.at} length={a.length} />
-                    ) : (
-                      <div className="track">
-                        <i style={{ transform: `scaleX(${a.at})` }} />
-                      </div>
-                    )}
+                    <Place />
                     <div className="controls" dir="ltr">
-                      <button onClick={player$.repeat} aria-pressed={a.repeat} aria-label={t('تكرار المقطع')}>
+                      <button onClick={player$.repeat} aria-pressed={repeat} aria-label={t('تكرار المقطع')}>
                         <Repeat size={20} />
                       </button>
                       <button onClick={() => player$.step(-1)} aria-label={t('الآية السابقة')}>
                         <SkipBack size={24} fill="currentColor" />
                       </button>
-                      <button onClick={player$.toggle} aria-label={a.playing ? t('إيقاف مؤقت') : t('تشغيل')}>
-                        {a.playing ? <Pause size={32} fill="currentColor" /> : <Play size={32} fill="currentColor" />}
+                      <button onClick={player$.toggle} aria-label={sounding ? t('إيقاف مؤقت') : t('تشغيل')}>
+                        {sounding ? <Pause size={32} fill="currentColor" /> : <Play size={32} fill="currentColor" />}
                       </button>
                       <button onClick={() => player$.step(1)} aria-label={t('الآية التالية')}>
                         <SkipForward size={24} fill="currentColor" />

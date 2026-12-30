@@ -15,7 +15,7 @@ import { openGift } from '../ui/give'
 import { useData, useNow } from '../ui/hooks'
 import { Sheet } from '../ui/Sheet'
 import { useMood } from '../ui/mood'
-import { useTapAnywhere } from '../ui/tapAnywhere'
+import { useTapAnywhere, when } from '../ui/tapAnywhere'
 
 const LIGHT: Record<string, { alt: number; evening: boolean }> = {
   morning: { alt: 3, evening: false },
@@ -120,7 +120,7 @@ function Player({ set }: { set: DhikrSet }) {
       {...area}
       onClickCapture={(e) => {
         // A run of taps that goes on past the last dhikr must not press what appears under the finger.
-        if (!end || !resting(e.timeStamp)) return
+        if (!end || !resting(when(e.timeStamp))) return
         e.preventDefault()
         e.stopPropagation()
       }}

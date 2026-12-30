@@ -61,6 +61,9 @@ let retried = false
 let marks: number[] | null = null
 /** The ayah to begin from, while the file or its times are still on their way. */
 let pending = 0
+/** The second the sound is to begin at, until it is there, and how often it was found elsewhere. */
+let landing = 0
+let astray = 0
 /** Where the file was a moment ago, to notice that it has begun again. */
 let last = 0
 /** Raised with every new file, so that late answers for an older one are dropped. */
@@ -69,6 +72,34 @@ let ticket = 0
 let named = 0
 /** Reciters whose whole surahs could not be reached in this visit. */
 const unreachable = new Set<string>()
+/** The times of the ayat already here, by recording, so that a tap can begin at its ayah without waiting. */
+const times = new Map<string, (number[] | null)[]>()
+/** Gives up on a whole surah that is too slow to be heard. */
+let patience = 0
+
+/** Fetches the times of a reciter ahead of the tap that needs them. */
+export async function readyTimes(reciter = settings.get().reciter) {
+  const { whole } = reciterOf(reciter)
+  if (!whole || times.has(whole)) return
+  try {
+    times.set(whole, await loadTiming(whole))
+  } catch {
+    /* Asked for again when a recitation begins. */
+  }
+}
+
+/** Called whenever sound can really be heard. The phone shows no card for a sound that is muted, or for a name told too early. */
+function heard() {
+  const { id } = audio.get()
+  if (id === null || pending || element().muted) return
+  window.clearTimeout(patience)
+  patch({ playing: true, loading: false, error: false })
+  if (named !== ticket) {
+    named = ticket
+    announce(id)
+  } else controls()
+  position()
+}
 
 function element(): HTMLAudioElement {
   if (player) return player
@@ -80,14 +111,9 @@ function element(): HTMLAudioElement {
   if (session) session.type = 'playback'
   el.addEventListener('playing', () => {
     el.playbackRate = settings.get().rate
-    patch({ playing: true, loading: false, error: false })
-    // Told only now: iPhone shows no card on the lock screen for a name that was set before the sound began.
-    const { id } = audio.get()
-    if (named !== ticket && id !== null) {
-      named = ticket
-      announce(id)
-    } else controls()
-    position()
+    // Muted, it is still on its way to the wanted ayah.
+    if (el.muted || pending) patch({ playing: true, loading: true, error: false })
+    else heard()
   })
   el.addEventListener('waiting', () => patch({ loading: true }))
   el.addEventListener('pause', () => {
@@ -96,7 +122,10 @@ function element(): HTMLAudioElement {
   el.addEventListener('loadedmetadata', begin)
   el.addEventListener('seeked', () => {
     last = el.currentTime
-    if (!pending) el.muted = false
+    if (!pending && el.muted) {
+      el.muted = false
+      if (!el.paused) heard()
+    }
     position()
   })
   el.addEventListener('timeupdate', () => (audio.get().surah ? followSurah() : followAyah()))
@@ -128,8 +157,10 @@ function element(): HTMLAudioElement {
   return el
 }
 
-const load = (el: HTMLAudioElement, url: string) => {
+const load = (el: HTMLAudioElement, url: string, at = 0) => {
   el.src = url
+  // Set before the file is here, this is where it opens. Always set: the place asked of a file that never came would stay.
+  el.currentTime = at
   // A new source starts at the default speed, so the chosen one is made the default.
   el.defaultPlaybackRate = el.playbackRate = settings.get().rate
   sound(el)
@@ -159,36 +190,45 @@ function startSurah(id: number) {
   if (was !== id || !before) retried = false
   const mine = ++ticket
   opening = false
-  marks = null
+  marks = times.get(whole)?.[surah.n - 1] ?? null
   last = 0
   pending = ayah > 1 ? ayah : 0
+  landing = astray = 0
   patch({ id, surah: true, loading: true, error: false, turn: 1, at: 0, length: 0 })
-  loadTiming(whole).then(
-    (all) => {
+  // A slow or a silent source is left for the separate ayat, which are small and begin at once.
+  window.clearTimeout(patience)
+  patience = window.setTimeout(() => {
+    if (ticket === mine && audio.get().loading && !el.paused && navigator.onLine) startAyah(id, false)
+  }, 9000)
+  if (!marks)
+    void readyTimes().then(() => {
       if (ticket !== mine) return
-      marks = all[surah.n - 1]
+      marks = times.get(whole)?.[surah.n - 1] ?? null
       if (marks || !pending) begin()
-      else startAyah(id)
-    },
-    () => {
       // Without the times the surah is still heard from its start, but it cannot begin in the middle.
-      if (ticket === mine && pending) startAyah(id)
-    },
-  )
-  // Nothing is heard before the wanted ayah. The sound itself must start now, while the tap still counts.
-  el.muted = pending > 0
+      else startAyah(id)
+    })
+  // With the times here the file itself opens at the ayah. Without them nothing is heard until they come, yet the sound
+  // must start now, while the tap still counts.
+  el.muted = pending > 0 && !marks
   // iPhone gives the sound away for good when a file ends with the screen off. A file that loops never ends:
   // the next one takes its place just before.
   el.loop = until > lastOf(surah) || repeat
-  load(el, surahUrl(whole, surah.n))
+  load(el, surahUrl(whole, surah.n), pending && marks ? marks[pending - 1] / 1000 : 0)
 }
 
 /** Goes to the wanted ayah as soon as both the file and the times are here. */
 function begin() {
   const el = element()
   if (pending && marks && el.readyState >= 1) {
-    el.currentTime = marks[pending - 1] / 1000
+    const to = marks[pending - 1] / 1000
     pending = 0
+    landing = to
+    // Usually the file has opened there by itself. If not, nothing is heard on the way.
+    if (el.muted || Math.abs(el.currentTime - to) > 0.5) {
+      el.muted = true
+      el.currentTime = to
+    }
   }
   position()
 }
@@ -198,7 +238,22 @@ function followSurah() {
   const { id } = audio.get()
   const { currentTime: t, duration: d } = el
   if (id === null || pending || el.seeking || !(d > 0)) return
+  if (landing) {
+    // Safari may name the start of the file for a moment: the page must not turn there and back.
+    if (t < landing - 2) {
+      if (++astray === 2) {
+        el.muted = true
+        el.currentTime = landing
+      } else if (astray > 6) startAyah(id, false)
+      return
+    }
+    // A hair before the ayah is still the ayah before.
+    if (t < landing - 0.06) return
+    landing = 0
+  }
   const wrapped = last > d - 2.5 && t < last - 2
+  // Some browsers go on after a wait without saying so.
+  if (audio.get().loading && !el.paused && t > last && t - last < 2) heard()
   last = t
   if (wrapped || (el.loop && d - t < 0.28)) return finishSurah()
   const { surah } = placeOf(id)
@@ -232,7 +287,11 @@ function hop(by: 1 | -1) {
   const el = element()
   const { surah } = placeOf(id)
   // As with songs, the first step back returns to the beginning.
-  if (by < 0 && el.currentTime > 6) return void (el.currentTime = 0)
+  if (by < 0 && el.currentTime > 6) {
+    landing = 0
+    el.currentTime = 0
+    return
+  }
   const to = by > 0 ? lastOf(surah) + 1 : placeOf(Math.max(1, surah.first - 1)).surah.first
   if (to > AYAT) return
   const { until, from } = audio.get()
@@ -259,6 +318,7 @@ const opensWithBasmala = (id: number) => {
 function startAyah(id: number, basmala = opensWithBasmala(id)) {
   const el = element()
   ticket++
+  window.clearTimeout(patience)
   if (audio.get().id !== id || audio.get().surah) retried = false
   opening = basmala
   pending = 0
@@ -330,6 +390,7 @@ export const player$ = {
     if (to < 1 || to > AYAT) return
     const { surah, ayah } = placeOf(to)
     if (surah !== placeOf(id).surah || !marks) return hop(by)
+    landing = 0
     element().currentTime = marks[ayah - 1] / 1000
     patch({ id: to })
   },
@@ -337,6 +398,7 @@ export const player$ = {
   seek(at: number) {
     const el = element()
     if (!audio.get().surah || !(el.duration > 0) || pending) return
+    landing = 0
     // The very end belongs to the next surah.
     el.currentTime = Math.min(at * el.duration, el.duration - 1)
     patch({ at })
@@ -347,12 +409,16 @@ export const player$ = {
     if (surah && id !== null) element().loop = !repeat || until > lastOf(placeOf(id).surah)
   },
   /** Applies a newly chosen reciter from the current ayah on. */
-  reload() {
+  async reload() {
+    const { reciter } = settings.get()
+    // The voice being heard goes on until the times of the new one are here, but not for long.
+    await Promise.race([readyTimes(reciter), new Promise((r) => window.setTimeout(r, 1200))])
     const { id } = audio.get()
-    if (id !== null) open(id)
+    if (id !== null && settings.get().reciter === reciter) open(id)
   },
   stop() {
     ticket++
+    window.clearTimeout(patience)
     pending = 0
     sleep.set(null)
     if (player) {

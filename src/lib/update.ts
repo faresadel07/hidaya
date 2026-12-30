@@ -18,9 +18,9 @@ let checked = 0
 const busy: (() => boolean)[] = [() => !!document.querySelector('.sheet, input:focus')]
 export const keepWhile = (fn: () => boolean) => void busy.push(fn)
 const take = () => void swap?.(true)
-/** Told once nothing else is being said, so that it never covers an undo. */
+/** Told once nothing else is being said, so that it covers neither an undo nor the controls of a recitation. */
 function offer() {
-  if (notice.get()) window.setTimeout(offer, 1000)
+  if (notice.get() || busy.some((b) => b())) window.setTimeout(offer, 1000)
   else tell({ title: t('وصلت نسخة جديدة'), detail: t('أو تُحدَّث وحدها حين تخرج من التطبيق'), action: { label: t('حدّث'), run: take } }, 9000)
 }
 

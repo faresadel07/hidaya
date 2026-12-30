@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useTransform } from 'motion/react'
-import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, type ComponentType } from 'react'
+import { createElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { Route, Routes, useLocation, useNavigate, useNavigationType, type Location } from 'react-router-dom'
 import { loadLayout, loadText } from './lib/quran'
 import { audio } from './lib/audio'
@@ -24,8 +24,26 @@ import Today from './screens/Today'
 /** Screens load on demand, and all of them ahead of need once the first one has settled. */
 const waiting: (() => Promise<unknown>)[] = []
 function later(load: () => Promise<{ default: ComponentType }>) {
-  waiting.push(load)
-  return lazy(load)
+  let here: ComponentType | undefined
+  const get = () => load().then((m) => void (here = m.default))
+  waiting.push(get)
+  // Not React's own lazy(): it draws a screen that has arrived after every other change, so on a busy phone the screen may never come.
+  return function Coming() {
+    const [now, setNow] = useState<{ screen?: ComponentType; error?: unknown }>(() => ({ screen: here }))
+    useEffect(() => {
+      if (now.screen) return
+      let live = true
+      get().then(
+        () => live && setNow({ screen: here }),
+        (error: unknown) => live && setNow({ error }),
+      )
+      return () => {
+        live = false
+      }
+    }, [now.screen])
+    if (now.error) throw now.error
+    return now.screen ? createElement(now.screen) : null
+  }
 }
 const Reader = later(() => import('./screens/Reader'))
 const Adhkar = later(() => import('./screens/Adhkar'))
@@ -90,29 +108,27 @@ function Screen({ path, location }: { path: string; location: Location }) {
   return (
     <main className="screen" ref={ref} tabIndex={-1}>
       <div className="edge" ref={edge} aria-hidden><b /></div>
-      <Suspense fallback={null}>
-        <Routes location={location}>
-          <Route path="/" element={<Today />} />
-          <Route path="/mushaf" element={<Reader />} />
-          <Route path="/mushaf/:page" element={<Reader />} />
-          <Route path="/adhkar" element={<Adhkar />} />
-          <Route path="/adhkar/:set" element={<Session />} />
-          <Route path="/friends" element={<Friends />} />
-          <Route path="/friends/:id" element={<Thread />} />
-          <Route path="/join/:code" element={<Join />} />
-          <Route path="/prayer" element={<Prayer />} />
-          <Route path="/qibla" element={<Qibla />} />
-          <Route path="/tasbih" element={<Tasbih />} />
-          <Route path="/calendar" element={<Calendar />} />
-          <Route path="/hadith" element={<HadithList />} />
-          <Route path="/hadith/:id" element={<HadithList />} />
-          <Route path="/saved" element={<Saved />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/install" element={<Install />} />
-          <Route path="/about" element={<About />} />
-          <Route path="*" element={<Lost />} />
-        </Routes>
-      </Suspense>
+      <Routes location={location}>
+        <Route path="/" element={<Today />} />
+        <Route path="/mushaf" element={<Reader />} />
+        <Route path="/mushaf/:page" element={<Reader />} />
+        <Route path="/adhkar" element={<Adhkar />} />
+        <Route path="/adhkar/:set" element={<Session />} />
+        <Route path="/friends" element={<Friends />} />
+        <Route path="/friends/:id" element={<Thread />} />
+        <Route path="/join/:code" element={<Join />} />
+        <Route path="/prayer" element={<Prayer />} />
+        <Route path="/qibla" element={<Qibla />} />
+        <Route path="/tasbih" element={<Tasbih />} />
+        <Route path="/calendar" element={<Calendar />} />
+        <Route path="/hadith" element={<HadithList />} />
+        <Route path="/hadith/:id" element={<HadithList />} />
+        <Route path="/saved" element={<Saved />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/install" element={<Install />} />
+        <Route path="/about" element={<About />} />
+        <Route path="*" element={<Lost />} />
+      </Routes>
     </main>
   )
 }

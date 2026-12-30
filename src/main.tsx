@@ -36,7 +36,8 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Boundary>
       <MotionConfig reducedMotion="user">
-        <BrowserRouter>
+        {/* A tap opens its screen before anything else, also while a recitation keeps the page busy. */}
+        <BrowserRouter useTransitions={false}>
           <App />
         </BrowserRouter>
       </MotionConfig>

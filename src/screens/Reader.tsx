@@ -2,7 +2,7 @@ import { ChevronRight, Eye, EyeOff, List, Pause, Play, Search, SlidersHorizontal
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { audio, listening, player$ } from '../lib/audio'
+import { audio, listening, player$, readyTimes } from '../lib/audio'
 import type { Ink } from '../lib/glyphs'
 import { t } from '../lib/i18n'
 import { AYAT, firstOnPage, isPage, loadLayout, loadText, PAGES, pageOf } from '../lib/quran'
@@ -117,6 +117,9 @@ function Book({ page }: { page: number }) {
   const go = useCallback((to: number) => navigate(`/mushaf/${Math.min(PAGES, Math.max(1, to))}`, { replace: true }), [navigate])
 
   const { at, atRef, sheetOf, swallow, marked, hand } = useTurning({ roll, per, spreads, target, front, ready, go, showBars, unmark })
+
+  // A tap on an ayah is heard from that ayah at once.
+  useEffect(() => void readyTimes(s.reciter), [s.reciter])
 
   // Looking up one ayah does not move the reader's place; opening a surah or turning a page does.
   const visiting = linked > 0 && !query.has('read')

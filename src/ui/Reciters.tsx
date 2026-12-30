@@ -1,10 +1,10 @@
 import { Check, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { EN, t } from '../lib/i18n'
-import { listening, player$, sleep } from '../lib/audio'
+import { listening, player$, readyTimes, sleep } from '../lib/audio'
 import { count, num } from '../lib/format'
-import { firstOnPage, fold, loadTiming, PAGES, pageOf, placeOf, surahTitle } from '../lib/quran'
-import { reciterName, reciterOf, RECITERS } from '../lib/reciters'
+import { firstOnPage, fold, PAGES, pageOf, placeOf, surahTitle } from '../lib/quran'
+import { reciterName, RECITERS } from '../lib/reciters'
 import { change, EACH, RATES, settings } from '../lib/state'
 import { createStore, useStore } from '../lib/store'
 import { Chevron } from './bits'
@@ -117,8 +117,7 @@ export function ListenSheet() {
   const [rest, setRest] = useState<Rest>(0)
   // The times of the ayat are fetched ahead, so that a surah can begin at once from any ayah.
   useEffect(() => {
-    const { whole } = reciterOf(reciter)
-    if (asked && whole) loadTiming(whole).catch(() => {})
+    if (asked) void readyTimes(reciter)
   }, [asked, reciter])
   useEffect(() => {
     if (asked && asked !== 'change' && asked.reach) reached.set(asked.reach)
@@ -142,7 +141,7 @@ export function ListenSheet() {
       )}
       <Practice />
       {from > 0 && <SleepTimer value={rest} onChange={setRest} />}
-      <ReciterList onChosen={from ? start : () => { player$.reload(); close() }} />
+      <ReciterList onChosen={from ? start : () => { void player$.reload(); close() }} />
     </Sheet>
   )
 }
