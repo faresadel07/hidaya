@@ -21,6 +21,8 @@ export interface Settings extends PrayerOptions {
   hijriShift: number
   paper: Paper
   tajweed: boolean
+  /** The installed app brings every page of the mushaf to the phone by itself, until told not to. */
+  keepPages: boolean
   reciter: string
   each: (typeof EACH)[number]
   rate: (typeof RATES)[number]
@@ -66,6 +68,7 @@ const FIRST: Settings = {
   hijriShift: 0,
   paper: 'auto',
   tajweed: true,
+  keepPages: true,
   reciter: 'Alafasy_128kbps',
   each: 1,
   rate: 1,
@@ -90,6 +93,7 @@ const SOUND: Record<keyof Settings, (v: unknown) => boolean> = {
   hijriShift: (v) => [-2, -1, 0, 1, 2].includes(v as number),
   paper: (v) => ['auto', 'light', 'sepia', 'dark'].includes(v as string),
   tajweed: isYesNo,
+  keepPages: isYesNo,
   reciter: (v) => typeof v === 'string',
   each: (v) => (EACH as readonly unknown[]).includes(v),
   rate: (v) => (RATES as readonly unknown[]).includes(v),

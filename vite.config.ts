@@ -1,3 +1,4 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
@@ -5,6 +6,16 @@ import { localApi } from './server/dev.js'
 import pkg from './package.json' with { type: 'json' }
 
 const longLived = { statuses: [200] }
+
+/**
+ * The tafsir and the translation, each in one file that comes with the app itself, so both are there without a connection.
+ * They are put together here from their surahs. The files of single surahs stay for versions before 2.8.2.
+ */
+mkdirSync('static/data/all', { recursive: true })
+for (const [name, from] of [['tafsir', 'tafsir'], ['english', 'en/quran']]) {
+  const surahs = Array.from({ length: 114 }, (_, i) => JSON.parse(readFileSync(`static/data/${from}/${i + 1}.json`, 'utf8')) as string[])
+  writeFileSync(`static/data/all/${name}.json`, JSON.stringify(surahs))
+}
 
 export default defineConfig({
   define: { __VERSION__: JSON.stringify(pkg.version), __BUILT__: JSON.stringify(new Date().toISOString().slice(0, 10)) },
@@ -22,7 +33,7 @@ export default defineConfig({
       workbox: {
         clientsClaim: true,
         importScripts: ['push-sw.js'],
-        globPatterns: ['**/*.{js,css,html,svg,png,bin}', 'fonts/*.woff2', 'data/{layout,quran,adhkar,hadith}.json', 'assets/*arabic*.woff2'],
+        globPatterns: ['**/*.{js,css,html,svg,png,bin}', 'fonts/*.woff2', 'data/{layout,quran,adhkar,hadith,search}.json', 'data/en/{adhkar,hadith}.json', 'data/all/*.json', 'assets/*arabic*.woff2'],
         globIgnores: ['push-sw.js', 'apple-touch-icon-*.png'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: '/index.html',

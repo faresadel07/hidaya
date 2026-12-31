@@ -65,8 +65,8 @@ function load<T>(path: string): Promise<T> {
 export const loadLayout = () => load<Line[][]>('/data/layout.json')
 export const loadText = () => load<string[]>('/data/quran.json')
 /** The Rowwad Translation Center's English, only asked for in the English interface. Its footnotes stay on QuranEnc, so their numbers are left out. */
-export const loadEnglish = async (surah: number) => (await load<string[]>(`/data/en/quran/${surah}.json`)).map((a) => a.replace(/\[\d+\]/g, ''))
-export const loadTafsir = (surah: number) => load<string[]>(`/data/tafsir/${surah}.json`)
+export const loadEnglish = async (surah: number) => (await load<string[][]>('/data/all/english.json'))[surah - 1].map((a) => a.replace(/\[\d+\]/g, ''))
+export const loadTafsir = async (surah: number) => (await load<string[][]>('/data/all/tafsir.json'))[surah - 1]
 
 /** When each ayah begins in the recording of its surah, in milliseconds, surah by surah; null where the source has no sound times. From mp3quran.net. */
 export const loadTiming = (recording: string) => load<(number[] | null)[]>(`/data/timing/${recording.replace('/', '-')}.json`)
@@ -101,34 +101,45 @@ export interface Hadith {
   /** Set when the words above are the English edition; the Arabic wording is kept beside them. */
   arabic?: string
 }
-async function adhkarSets(): Promise<DhikrSet[]> {
-  const sets = await load<DhikrSet[]>('/data/adhkar.json')
-  if (!EN) return sets
-  const english = await load<Record<string, string>>('/data/en/adhkar.json')
-  // Adhkar from the Quran take their English from the translation of their surah.
-  const surahs = new Map(await Promise.all([...new Set(sets.flatMap((s) => s.items.flatMap((d) => (d.ayat ? [d.ayat[0]] : []))))].map(async (n) => [n, await loadEnglish(n)] as const)))
-  const meaning = (d: Dhikr) => d.ayat && surahs.get(d.ayat[0])?.slice(d.ayat[1] - 1, d.ayat[2]).join(' ')
-  return sets.map((s) => ({
-    ...s,
-    title: t(s.title),
-    hint: t(s.hint),
-    items: s.items.map((d) => ({ ...d, english: english[`${s.id}/${d.id}`] ?? meaning(d), when: d.when && t(d.when), fadl: d.fadl && t(d.fadl), takhrij: t(d.takhrij), grade: t(d.grade) })),
-  }))
-}
-async function hadithList(): Promise<Hadith[]> {
-  const { items } = await load<{ items: Hadith[] }>('/data/hadith.json')
-  if (!EN) return items
-  const english = new Map((await load<{ items: Hadith[] }>('/data/en/hadith.json')).items.map((h) => [h.id, h]))
-  // The few that HadeethEnc has not translated yet keep their Arabic, for when a friend sends one.
-  return items.map((h) => (english.has(h.id) ? { ...english.get(h.id)!, arabic: h.text } : h))
-}
-const once = <T,>(run: () => Promise<T>) => {
+/** The English beside the Arabic is an addition: when it does not come, or not soon, the Arabic is shown without it. */
+const extraEnglish = <T,>(file: Promise<T>): Promise<T | null> =>
+  Promise.race([file.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 5000))])
+
+/** Remembers what is complete. A list that is missing its English is made again the next time it is asked for. */
+const once = <T,>(run: () => Promise<{ list: T; whole: boolean }>) => {
   let kept: Promise<T> | undefined
   return () => {
-    kept ??= run()
+    kept ??= run().then(({ list, whole }) => {
+      if (!whole) kept = undefined
+      return list
+    })
     kept.catch(() => (kept = undefined))
     return kept
   }
+}
+async function adhkarSets() {
+  const sets = await load<DhikrSet[]>('/data/adhkar.json')
+  if (!EN) return { list: sets, whole: true }
+  // Adhkar from the Quran take their English from the translation of their surah.
+  const numbers = [...new Set(sets.flatMap((s) => s.items.flatMap((d) => (d.ayat ? [d.ayat[0]] : []))))]
+  const [english, ...ayat] = await Promise.all([extraEnglish(load<Record<string, string>>('/data/en/adhkar.json')), ...numbers.map((n) => extraEnglish(loadEnglish(n)))])
+  const surahs = new Map(numbers.map((n, i) => [n, ayat[i]]))
+  const meaning = (d: Dhikr) => (d.ayat ? surahs.get(d.ayat[0])?.slice(d.ayat[1] - 1, d.ayat[2]).join(' ') : undefined)
+  const list = sets.map((s) => ({
+    ...s,
+    title: t(s.title),
+    hint: t(s.hint),
+    items: s.items.map((d) => ({ ...d, english: english?.[`${s.id}/${d.id}`] ?? meaning(d), when: d.when && t(d.when), fadl: d.fadl && t(d.fadl), takhrij: t(d.takhrij), grade: t(d.grade) })),
+  }))
+  return { list, whole: !!english && ayat.every(Boolean) }
+}
+async function hadithList() {
+  const { items } = await load<{ items: Hadith[] }>('/data/hadith.json')
+  if (!EN) return { list: items, whole: true }
+  const file = await extraEnglish(load<{ items: Hadith[] }>('/data/en/hadith.json'))
+  const english = new Map(file?.items.map((h) => [h.id, h]))
+  // The few that HadeethEnc has not translated yet keep their Arabic, for when a friend sends one.
+  return { list: items.map((h) => (english.has(h.id) ? { ...english.get(h.id)!, arabic: h.text } : h)), whole: !!file }
 }
 export const loadAdhkar = once(adhkarSets)
 export const loadHadith = once(hadithList)

@@ -48,7 +48,9 @@ export default function HadithScreen() {
     const h = data.find((x) => String(x.id) === id)
     return h ? <One h={h} /> : <Navigate to="/hadith" replace />
   }
-  const list = data.filter((h) => !EN || h.arabic)
+  // Without the English edition at hand, the Arabic list is shown whole.
+  const translated = data.filter((h) => h.arabic)
+  const list = translated.length ? translated : data
   const today = list[Math.floor(Date.parse(day) / 86_400_000) % list.length]
   return (
     <div className="page">

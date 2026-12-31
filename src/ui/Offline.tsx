@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { num } from '../lib/format'
 import { t } from '../lib/i18n'
 import { canKeepOffline, countOffline, dropOffline, offline, startOffline, stopOffline } from '../lib/offline'
-import { settings } from '../lib/state'
+import { change, settings } from '../lib/state'
 import { useStore } from '../lib/store'
 import { Chevron } from './bits'
 import { Sheet } from './Sheet'
@@ -32,15 +32,15 @@ export function OfflineRow() {
         {o.state === 'done' ? <Check size={20} color="var(--good)" aria-hidden /> : <Chevron />}
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={t('المصحف بلا إنترنت')}>
-        <p>{t('تُحفظ على هاتفك صفحات المصحف كلها والتفسير والبحث، فتقرأ بلا اتصال. التلاوة الصوتية تحتاج إلى الإنترنت.')}</p>
+        <p>{t('الأذكار والتفسير والبحث تعمل دائما بلا اتصال. وصفحات المصحف المطبوع تُنزَّل وحدها في التطبيق المثبّت. التلاوة الصوتية وحدها تحتاج إلى الإنترنت.')}</p>
         <div className="meter" role="progressbar" aria-label={t('التنزيل')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={share}><i style={{ transform: `scaleX(${o.done / o.total})` }} /></div>
         <p className="muted num" role="status">{line}</p>
         {o.state === 'busy' ? (
-          <button className="btn soft block" onClick={stopOffline}>{t('إيقاف')}</button>
+          <button className="btn soft block" onClick={() => { change({ keepPages: false }); stopOffline() }}>{t('إيقاف')}</button>
         ) : o.state === 'done' ? (
-          <button className="btn soft block" onClick={() => void dropOffline()}>{t('احذف الصفحات من هاتفي')}</button>
+          <button className="btn soft block" onClick={() => { change({ keepPages: false }); void dropOffline() }}>{t('احذف الصفحات من هاتفي')}</button>
         ) : (
-          <button className="btn block" onClick={() => void startOffline()}>{o.done > o.total / 10 ? t('أكمل التنزيل') : t('نزّل المصحف كاملا')}</button>
+          <button className="btn block" onClick={() => { change({ keepPages: true }); void startOffline() }}>{o.done > o.total / 10 ? t('أكمل التنزيل') : t('نزّل المصحف كاملا')}</button>
         )}
         {o.state !== 'done' && <p className="muted">{t('الحجم نحو {0} ميغابايت. أبقِ التطبيق مفتوحا حتى ينتهي، وإن خرجت أكمل من حيث توقف.', num(tajweed ? 45 : 85))}</p>}
       </Sheet>

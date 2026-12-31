@@ -598,7 +598,7 @@ const words: Record<string, string> = {
   'توقف عند {0}، ويكمل حين يعود الاتصال': 'Paused at {0}, and goes on when you are back online',
   'لا تكفي المساحة على هاتفك': 'Not enough space on your phone',
   'المصحف بلا إنترنت': 'Mushaf without internet',
-  'تُحفظ على هاتفك صفحات المصحف كلها والتفسير والبحث، فتقرأ بلا اتصال. التلاوة الصوتية تحتاج إلى الإنترنت.': 'Every page of the mushaf, the tafsir and the search are kept on your phone, so you can read offline. Recitation needs the internet.',
+  'الأذكار والتفسير والبحث تعمل دائما بلا اتصال. وصفحات المصحف المطبوع تُنزَّل وحدها في التطبيق المثبّت. التلاوة الصوتية وحدها تحتاج إلى الإنترنت.': 'The adhkar, the translation and the search always work offline. The printed pages of the mushaf download by themselves in the installed app. Only the recitation needs the internet.',
   'التنزيل': 'Download',
   'احذف الصفحات من هاتفي': 'Remove the pages from my phone',
   'أكمل التنزيل': 'Continue the download',

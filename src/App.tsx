@@ -2,13 +2,14 @@ import { AnimatePresence, motion, useTransform } from 'motion/react'
 import { createElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { Route, Routes, useLocation, useNavigate, useNavigationType, type Location } from 'react-router-dom'
 import { loadLayout, loadText } from './lib/quran'
-import { audio } from './lib/audio'
+import { audio, readyTimes } from './lib/audio'
 import { keepStorage } from './lib/backup'
 import { comeBack, keepFresh } from './lib/social'
 import { keepWhile } from './lib/update'
 import { useStore } from './lib/store'
 import { GiftSheet, Spark } from './ui/GiftSheet'
 import { steady } from './ui/calm'
+import { standalone } from './ui/hooks'
 import { Island } from './ui/Island'
 import { ListenSheet } from './ui/Reciters'
 import { SkyView } from './ui/SkyView'
@@ -150,9 +151,18 @@ export default function App() {
       const quiet = () => {}
       for (const load of [...waiting, loadLayout, loadText]) load().catch(quiet)
       // An installed app holds bookmarks and a khatma for years; the browser is asked not to clear them.
-      if (window.matchMedia('(display-mode: standalone)').matches) void keepStorage()
+      if (standalone()) void keepStorage()
+      // Kept by the service worker, so a recitation begins at its ayah also on a poor connection.
+      void readyTimes()
     }, 1500)
-    return () => window.clearTimeout(t)
+    // The pages of the mushaf come later still, one after another, and never in the way.
+    const pages = window.setTimeout(() => {
+      if (standalone()) import('./lib/offline').then((o) => o.keepByItself()).catch(() => {})
+    }, 8000)
+    return () => {
+      window.clearTimeout(t)
+      window.clearTimeout(pages)
+    }
   }, [])
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return

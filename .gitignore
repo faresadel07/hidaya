@@ -37,3 +37,6 @@ pdfrender.mjs
 
 # Keys
 *firebase-adminsdk*.json
+
+# Put together by vite.config.ts
+static/data/all/
